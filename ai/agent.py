@@ -1,4 +1,3 @@
-import json
 import os
 import time
 from google import genai
@@ -11,7 +10,8 @@ class BIAgent:
     def __init__(self, data_provider: BaseDataProvider):
         self.client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
         self.data_provider = data_provider
-        self.model_name = "gemini-3.6-flash"
+        # Güncel ve yüksek kapasiteli modeller (birincil yoğun olursa yedek devreye girer)
+        self.models = ["gemini-3.8-flash", "gemini-3.6-flash"]    
 
     def get_tools(self):
         execute_sql_func = types.FunctionDeclaration(
@@ -45,20 +45,25 @@ class BIAgent:
         )
         return [types.Tool(function_declarations=[execute_sql_func, generate_chart_func])]
 
-    def _generate_with_retry(self, contents, config, max_retries=3):
-        for attempt in range(max_retries):
+
+    def _generate_with_fallback(self, contents, config):
+        last_error = None
+        for model_name in self.models:
             try:
                 return self.client.models.generate_content(
-                    model=self.model_name,
+                    model=model_name,
                     contents=contents,
                     config=config
                 )
             except APIError as e:
+                last_error = e
                 error_msg = str(e)
-                if ("503" in error_msg or "429" in error_msg) and attempt < max_retries - 1:
-                    time.sleep(3 * (attempt + 1))
-                else:
-                    raise e
+                # 503 (Yoğunluk), 429 (Kota) veya 404 durumunda beklemeden yedek modele geç
+                if any(code in error_msg for code in ["503", "429", "404", "UNAVAILABLE", "RESOURCE_EXHAUSTED", "NOT_FOUND"]):
+                    time.sleep(0.5)
+                    continue
+                raise e
+        raise last_error
 
     def chat(self, user_message: str, history: list):
         system_prompt = SYSTEM_PROMPT_TEMPLATE.format(db_schema=self.data_provider.get_schema())
@@ -77,7 +82,7 @@ class BIAgent:
         
         contents.append(types.Content(role="user", parts=[types.Part.from_text(text=user_message)]))
 
-        response = self._generate_with_retry(contents, config)
+        response = self._generate_with_fallback(contents, config)
 
         last_df = None
         chart_config = None
@@ -98,7 +103,8 @@ class BIAgent:
                         executed_sql = sql
                         df = self.data_provider.run_query(sql)
                         last_df = df
-                        tool_result_content = df.to_json(orient="records")
+                        # LLM'e aşırı büyük JSON gitmesini önlemek için ilk 50 satırı özet olarak ver
+                        tool_result_content = df.head(50).to_json(orient="records")
                     except Exception as e:
                         tool_result_content = f"Hata: {str(e)}"
 
@@ -118,7 +124,7 @@ class BIAgent:
                 parts=tool_response_parts
             ))
 
-            response = self._generate_with_retry(contents, config)
+            response = self._generate_with_fallback(contents, config)
 
         final_text = response.text or ""
 

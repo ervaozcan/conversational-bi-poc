@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 from providers.local_duckdb import LocalDuckDBProvider
 from ai.agent import BIAgent
 
-load_dotenv()
+load_dotenv(override=True)
 
 st.set_page_config(page_title="Conversational BI Dashboard", layout="wide")
 st.title("📊 Conversational BI Assistant")
@@ -82,9 +82,10 @@ with left_col:
             st.write(user_input)
 
         with st.chat_message("assistant"):
-            with st.spinner("Veri analiz ediliyor ve içgörüler çıkarılıyor..."):
+            with st.spinner("Veri analiz ediliyor..."):
                 try:
-                    api_history = [{"role": m["role"], "content": m["content"]} for m in st.session_state.messages[:-1]]
+                    # Hız için modele yalnızca son 4 mesaj gönderilir
+                    api_history = [{"role": m["role"], "content": m["content"]} for m in st.session_state.messages[-5:-1]]
                     response_text, df, chart_config, sql_query = st.session_state.agent.chat(user_input, api_history)
                     
                     st.write(response_text)
@@ -99,8 +100,10 @@ with left_col:
                         st.rerun()
                 except Exception as e:
                     err_msg = str(e)
-                    if "429" in err_msg or "RESOURCE_EXHAUSTED" in err_msg:
-                        st.warning("⚠️ Google API dakikalık kullanım limitine ulaşıldı. Lütfen 1 dakika bekleyin.")
+                    if any(code in err_msg for code in ["429", "RESOURCE_EXHAUSTED"]):
+                        st.warning("⚠️ Tüm modellerde dakikalık kullanım limitine ulaşıldı. Lütfen 30-60 saniye bekleyin.")
+                    elif any(code in err_msg for code in ["503", "UNAVAILABLE"]):
+                        st.warning("⚠️ Google sunucularında anlık yoğunluk var. Lütfen birkaç saniye sonra tekrar deneyin.")
                     else:
                         st.error(f"Sorgu işlenirken bir hata oluştu: {err_msg}")
 
@@ -114,8 +117,8 @@ with right_col:
             sql = item.get("sql", "")
 
             st.markdown(f"### {cfg['title']}")
-
-            # --- KPI KARTLARI (DÜZELTİLDİ) ---
+            
+            # KPI Kartları (IndexError düzeltilmiş)
             numeric_cols = [c for c in df.select_dtypes(include='number').columns if not any(x in c.upper() for x in ['ID', 'NO', 'KOD'])]
             kpi_cols = st.columns(3)
             kpi_cols[0].metric("Satır / Grup Sayısı", len(df))
@@ -125,10 +128,8 @@ with right_col:
                 kpi_cols[1].metric(f"Toplam {numeric_cols[0]}", f"{val1:,.2f}")
             if len(numeric_cols) > 1:
                 val2 = df[numeric_cols[1]].sum()
-                # numeric_cols[2] yerine numeric_cols[1] yazıldı:
                 kpi_cols[2].metric(f"Toplam {numeric_cols[1]}", f"{val2:,.2f}")
             
-
             # Grafik
             if cfg["chart_type"] == "bar":
                 fig = px.bar(df, x=cfg["x_column"], y=cfg["y_column"])
