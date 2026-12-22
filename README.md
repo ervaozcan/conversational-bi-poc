@@ -1,10 +1,16 @@
 # Conversational BI Assistant (PoC)
 
-CSV veya Excel dosyanızı yükleyin, Türkçe soru sorun. Asistan soruyu SQL'e çevirir, sorguyu verinizde çalıştırır ve sonucu açıklama, grafik ve KPI kartlarıyla gösterir. Üretilen SQL her grafiğin altında görülebilir.
+Konuşmalı iş zekası (conversational BI) asistanı. CSV veya Excel dosyanızı yükleyin, Türkçe soru sorun. Asistan soruyu SQL'e çevirir, sorguyu verinizde çalıştırır ve sonucu açıklama, grafik ve KPI kartlarıyla gösterir. Üretilen SQL her grafiğin altında görülebilir.
 
 **Teknolojiler:** Python, Streamlit, DuckDB, Google Gemini, Plotly
 
-Proje bir kavram kanıtıdır (PoC). SQL bilmeyen birinin kendi verisine soru sorabilmesini, bunu yaparken de modelin yazdığı SQL'e körü körüne güvenmemeyi amaçlar.
+## Neden?
+
+İş birimleri dashboard'a çoğu zaman tek bir sorunun cevabını bulmak için bakar: "Geçen ay en çok hangi bölge sattı?" Cevap hazır ekranda yoksa filtrelerle uğraşmak veya rapor istemek gerekir. Bu projede kullanıcı soruyu doğrudan veriye sorar.
+
+Amaç dashboard'ların yerini almak değildir. Düzenli izlenen göstergeler için dashboard, o an akla gelen sorular için konuşmalı asistan uygundur.
+
+Proje bir kavram kanıtıdır (PoC). Modelin yazdığı SQL'e körü körüne güvenilmez; her sorgu çalıştırılmadan önce denetlenir.
 
 ## Nasıl Çalışır?
 
