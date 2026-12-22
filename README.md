@@ -31,9 +31,39 @@ conversational-bi-poc/
 ├── providers/
 │   ├── base.py             # Veri sağlayıcı soyut arayüzü (Interface)
 │   ├── local_duckdb.py     # DuckDB tabanlı yerel SQL motoru
+│   ├── sql_guard.py        # Üretilen SQL'in güvenlik denetimi
 │   └── qlik_cloud.py       # Qlik Cloud genişletme arayüzü
+├── eval/
+│   ├── sorular.json        # 30 soruluk test seti
+│   └── degerlendir.py      # Doğruluk ölçüm betiği
+├── tests/                  # Otomatik testler (pytest)
 ├── .env                    # API anahtarları (Git takibi dışı)
 ├── .gitignore              # Gizli dosyalar ve önbellek filtreleri
 ├── app.py                  # Streamlit arayüzü, KPI paneli ve indirme butonları
 ├── requirements.txt        # Python bağımlılıkları
 └── README.md
+```
+
+---
+
+## SQL Güvenliği
+
+Modelin ürettiği sorgular çalıştırılmadan önce denetlenir (`providers/sql_guard.py`, `providers/local_duckdb.py`):
+
+- Yalnızca tek bir `SELECT` sorgusuna izin verilir; `DROP`, `UPDATE`, `COPY` gibi komutlar engellenir.
+- Sorgular salt okunur işlem (read-only transaction) içinde çalışır; `WITH ... (DELETE ...) SELECT` gibi SELECT içine gizlenen yazma denemeleri de durdurulur.
+- Veri yüklendikten sonra dosya ve ağ erişimi kapatılır, ayarlar kilitlenir.
+- Sorgular 10 saniye ve 10.000 satırla sınırlıdır.
+
+```bash
+pip install pytest
+pytest
+```
+
+## Cevap Kalitesi Değerlendirmesi
+
+`eval/sorular.json` 30 Türkçe sorudan oluşur: 24 veri sorusu, 3 verisi olmayan soru, 3 güvenlik denemesi. Veri sorularında asistanın sonucu, referans SQL'in sonucuyla otomatik karşılaştırılır; diğer 6 cevap elle kontrol edilir.
+
+```bash
+python -m eval.degerlendir
+```
