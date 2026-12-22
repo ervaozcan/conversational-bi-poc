@@ -4,6 +4,10 @@ Konuşmalı iş zekası (conversational BI) asistanı. CSV veya Excel dosyanız�
 
 **Teknolojiler:** Python, Streamlit, DuckDB, Google Gemini, Plotly
 
+![Bölgelere göre ciro sorusuna verilen cevap, KPI kartı ve çubuk grafik](docs/ekran-goruntusu.png)
+
+*Örnek satış verisiyle "Bölgesel Ciro" sorusu. Veri tablosu ve SQL, grafiğin altında yer alır.*
+
 ## Neden?
 
 İş birimleri dashboard'a çoğu zaman tek bir sorunun cevabını bulmak için bakar: "Geçen ay en çok hangi bölge sattı?" Cevap hazır ekranda yoksa filtrelerle uğraşmak veya rapor istemek gerekir. Bu projede kullanıcı soruyu doğrudan veriye sorar.
@@ -72,6 +76,8 @@ conversational-bi-poc/
 │   └── panel.py            # KPI kartları ve grafik oluşturma
 ├── data/
 │   └── sales_data.csv      # Örnek satış verisi (test seti de bunu kullanır)
+├── docs/
+│   └── ekran-goruntusu.png # README görseli
 ├── providers/
 │   ├── base.py             # Veri sağlayıcı soyut arayüzü (Interface)
 │   ├── local_duckdb.py     # DuckDB tabanlı yerel SQL motoru
