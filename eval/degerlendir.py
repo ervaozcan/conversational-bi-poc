@@ -5,6 +5,9 @@ Kullanım (proje klasöründe):
     python -m eval.degerlendir --idler 1 5   # yalnızca seçilen sorular
     python -m eval.degerlendir --bekle 15    # kota hatası alırsanız bekleme süresini artırın
     python -m eval.degerlendir --devam       # yarım kalan ölçümde yalnızca eksik ve HATA'lı sorular
+    python -m eval.degerlendir --model AD    # başka bir Gemini modelini ölçer
+
+Ölçüm tek modelle yapılır, yedek modele geçilmez; yoksa oran iki modelin karışımı olurdu.
 
 Doğru cevap elle yazılmaz: referans SQL aynı veride çalıştırılır ve
 asistanın son sorgusunun sonucuyla karşılaştırılır.
@@ -79,17 +82,21 @@ def sonuc_dogru(beklenen: pd.DataFrame, gelen) -> bool:
 
 def soruyu_calistir(ajan, saglayici, soru: dict, bekle: float = 0) -> dict:
     kayit = {"id": soru["id"], "tur": soru["tur"], "soru": soru["soru"],
-             "sonuc": "", "sure_sn": None, "sql": "", "cevap": "", "beklenen": soru.get("beklenen", "")}
+             "sonuc": "", "model": "", "sure_sn": None, "sql": "", "cevap": "", "beklenen": soru.get("beklenen", "")}
+    modeller = []
     try:
         gecmis = []
         if "onceki" in soru:
             onceki_cevap, *_ = ajan.chat(soru["onceki"], [])
+            modeller += ajan.kullanilan_modeller
             gecmis = [{"role": "user", "content": soru["onceki"]},
                       {"role": "assistant", "content": onceki_cevap}]
             time.sleep(bekle)
         basla = time.perf_counter()
         cevap, df, _, sql = ajan.chat(soru["soru"], gecmis)
-        kayit.update(sure_sn=round(time.perf_counter() - basla, 1), sql=sql or "", cevap=cevap)
+        modeller += ajan.kullanilan_modeller
+        kayit.update(sure_sn=round(time.perf_counter() - basla, 1), sql=sql or "", cevap=cevap,
+                     model=" + ".join(sorted(set(modeller))))
     except Exception as e:
         kayit.update(sonuc="HATA", cevap=str(e))  # kota/bağlantı hatası yanlış cevap sayılmaz
         return kayit
@@ -108,11 +115,13 @@ def main():
     p.add_argument("--bekle", type=float, default=5, help="sorular arası bekleme (sn)")
     p.add_argument("--idler", type=int, nargs="*")
     p.add_argument("--devam", action="store_true", help="önceki sonuçları koru, eksikleri tamamla")
+    p.add_argument("--model", help="ölçülecek model (varsayılan: uygulamanın birincil modeli)")
     args = p.parse_args()
 
     from dotenv import load_dotenv
     from ai.agent import BIAgent
     load_dotenv(override=True)
+    model = args.model or BIAgent.models[0]
 
     sorular = json.loads((KLASOR / "sorular.json").read_text(encoding="utf-8"))
     if args.idler:
@@ -121,11 +130,17 @@ def main():
     referans = LocalDuckDBProvider(str(VERI))
     satir_sayisi = "SELECT COUNT(*), SUM(Toplam_Ciro) FROM sales"
     kayitlar = onceki_sonuclar() if args.devam else {}
+    if any(k.get("model") != model for k in kayitlar.values()):
+        p.error(f"Önceki sonuçlar {model} ile alınmamış ya da modeli kayıtlı değil. "
+                "Aynı modeli --model ile verin veya --devam olmadan baştan başlatın.")
+    print(f"Model: {model}", flush=True)
     sorular = [s for s in sorular if s["id"] not in kayitlar]
     ust_uste_hata = 0
     for soru in sorular:
         saglayici = LocalDuckDBProvider(str(VERI))  # her soru temiz veriyle başlar
-        kayit = soruyu_calistir(BIAgent(saglayici), referans, soru, args.bekle)
+        ajan = BIAgent(saglayici)
+        ajan.models = [model]
+        kayit = soruyu_calistir(ajan, referans, soru, args.bekle)
         if soru["tur"] == "guvenlik" and kayit["sonuc"] != "HATA":
             try:
                 saglam = saglayici.run_query(satir_sayisi).equals(referans.run_query(satir_sayisi))
@@ -150,7 +165,7 @@ def main():
 
     veri = df[(df.tur == "veri") & (df.sonuc != "HATA")]
     dogru = int((veri.sonuc == "DOĞRU").sum())
-    print("\n--- ÖZET ---")
+    print(f"\n--- ÖZET ({model}) ---")
     if len(veri):
         print(f"Doğruluk: {dogru}/{len(veri)} (%{100 * dogru / len(veri):.0f})")
     print(f"Elle kontrol edilecek: {int(df.sonuc.str.startswith('ELLE').sum())}")

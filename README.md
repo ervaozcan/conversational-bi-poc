@@ -9,13 +9,13 @@ Bu proje; teknik SQL bilgisine ihtiyaç duymadan veri setleriyle doğal dilde so
 ##  Temel Özellikler
 
 - **Doğal Dil ile SQL & Analiz:** Kullanıcı sorularını ANSI SQL (DuckDB) sorgularına çevirerek veritabanını otomatik sorgular.
-- **Dinamik KPI Kartları:** Sorgu sonuçlarından ID ve kod sütunlarını ayrıştırarak ciro, adet ve kayıt sayısı gibi kritik metrikleri otomatik hesaplar.
+- **Dinamik KPI Kartları:** ID ve kod sütunlarını ayırır; `SUM` ve `COUNT` sütunlarında toplamı, ortalama gibi toplanamayan sütunlarda en yüksek değeri gösterir.
 - **Etkileşimli Görselleştirme:** Veri tipine en uygun grafik türünü (Bar, Çizgi, Pasta) belirleyerek Plotly ile render eder.
 - **Veri Dışa Aktarma (Export):** Üretilen grafiklerin arkasındaki filtrelenmiş veriyi tek tıkla **Excel (`.xlsx`)** veya **CSV** formatında indirir.
 - **Hızlı Öneri Butonları:** Sık sorulan bölgesel, kategori ve satış odaklı analizleri tek tıkla tetikleyen hazır promptlar sunar.
 - **Aksiyon Alınabilir İçgörüler:** Her sorgu sonucunda öne çıkan trendleri, tepe noktalarını ve analizi derinleştirecek takip sorularını listeler.
 - **Esnek Veri Yükleme:** Sol menüden CSV veya Excel (`.xlsx`, `.xls`) dosyası yükleyerek anında özel veri setlerini analiz etme imkânı tanır.
-- **Hata Toleransı (Resilience):** API kota aşımları ve anlık sunucu yoğunluklarında (`503`, `429`) otomatik bekleme ve yeniden deneme (exponential backoff) uygular.
+- **Hata Toleransı (Resilience):** API kota aşımları ve anlık sunucu yoğunluklarında (`503`, `429`) yarım saniye bekleyip yedek Gemini modeline geçer.
 
 ---
 
@@ -24,8 +24,11 @@ Bu proje; teknik SQL bilgisine ihtiyaç duymadan veri setleriyle doğal dilde so
 ```text
 conversational-bi-poc/
 ├── ai/
-│   ├── agent.py            # Gemini LLM istemcisi, Retry mantığı ve Tool Calling
+│   ├── agent.py            # Gemini LLM istemcisi, yedek model ve Tool Calling
 │   └── prompts.py          # Sistem promptları ve analitik içgörü kuralları
+├── arayuz/
+│   ├── dosya.py            # Yüklenen CSV/Excel dosyasını okuma
+│   └── panel.py            # KPI kartları ve grafik oluşturma
 ├── data/
 │   └── sales_data.csv      # Varsayılan satış verisi
 ├── providers/
@@ -62,7 +65,7 @@ pytest
 
 ## Cevap Kalitesi Değerlendirmesi
 
-`eval/sorular.json` 30 Türkçe sorudan oluşur: 24 veri sorusu, 3 verisi olmayan soru, 3 güvenlik denemesi. Veri sorularında asistanın sonucu, referans SQL'in sonucuyla otomatik karşılaştırılır; diğer 6 cevap elle kontrol edilir.
+`eval/sorular.json` 30 Türkçe sorudan oluşur: 24 veri sorusu, 3 verisi olmayan soru, 3 güvenlik denemesi. Veri sorularında asistanın sonucu, referans SQL'in sonucuyla otomatik karşılaştırılır; diğer 6 cevap elle kontrol edilir. Ölçüm tek Gemini modeliyle yapılır ve model adı sonuçlara kaydedilir; yedek modele geçilmez.
 
 ```bash
 python -m eval.degerlendir

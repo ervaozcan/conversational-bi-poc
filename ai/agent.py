@@ -7,11 +7,13 @@ from providers.base import BaseDataProvider
 from ai.prompts import SYSTEM_PROMPT_TEMPLATE
 
 class BIAgent:
+    # Güncel ve yüksek kapasiteli modeller (birincil yoğun olursa yedek devreye girer)
+    models = ["gemini-3.8-flash", "gemini-3.6-flash"]
+
     def __init__(self, data_provider: BaseDataProvider):
         self.client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
         self.data_provider = data_provider
-        # Güncel ve yüksek kapasiteli modeller (birincil yoğun olursa yedek devreye girer)
-        self.models = ["gemini-3.8-flash", "gemini-3.6-flash"]    
+        self.kullanilan_modeller = []  # son chat() çağrısında cevap veren modeller
 
     def get_tools(self):
         execute_sql_func = types.FunctionDeclaration(
@@ -50,11 +52,14 @@ class BIAgent:
         last_error = None
         for model_name in self.models:
             try:
-                return self.client.models.generate_content(
+                yanit = self.client.models.generate_content(
                     model=model_name,
                     contents=contents,
                     config=config
                 )
+                if model_name not in self.kullanilan_modeller:
+                    self.kullanilan_modeller.append(model_name)
+                return yanit
             except APIError as e:
                 last_error = e
                 error_msg = str(e)
@@ -66,6 +71,7 @@ class BIAgent:
         raise last_error
 
     def chat(self, user_message: str, history: list):
+        self.kullanilan_modeller = []
         system_prompt = SYSTEM_PROMPT_TEMPLATE.format(db_schema=self.data_provider.get_schema())
         
         config = types.GenerateContentConfig(

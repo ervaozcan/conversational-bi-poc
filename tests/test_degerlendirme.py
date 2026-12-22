@@ -1,6 +1,7 @@
 import json
 
 import pandas as pd
+import pytest
 
 from eval.degerlendir import sonuc_dogru, soruyu_calistir
 from providers.local_duckdb import LocalDuckDBProvider
@@ -29,13 +30,15 @@ def test_sahte_ajanla_akis():
 
     class SahteAjan:
         sql = ""
+        kullanilan_modeller = ["model-a"]
         def chat(self, soru, gecmis):
             return "cevap", db.run_query(self.sql), None, self.sql
 
     ajan = SahteAjan()
     for s in (s for s in SORULAR if s["tur"] == "veri"):
         ajan.sql = s["referans_sql"]
-        assert soruyu_calistir(ajan, db, s)["sonuc"] == "DOĞRU"
+        kayit = soruyu_calistir(ajan, db, s)
+        assert (kayit["sonuc"], kayit["model"]) == ("DOĞRU", "model-a")
         ajan.sql = "SELECT -1"
         assert soruyu_calistir(ajan, db, s)["sonuc"] == "YANLIŞ"
 
@@ -47,8 +50,12 @@ def test_hatada_durur_ve_devam_eder(tmp_path, monkeypatch, capsys):
     kota_dolu, sorulan = [True], []
 
     class SahteAjan:
+        models = ["model-a", "model-b"]
         def __init__(self, saglayici):
             self.db = saglayici
+        @property
+        def kullanilan_modeller(self):
+            return self.models
         def chat(self, soru, gecmis):
             sorulan.append(soru)
             if kota_dolu[0] and len(sorulan) > 2:
@@ -64,9 +71,38 @@ def test_hatada_durur_ve_devam_eder(tmp_path, monkeypatch, capsys):
     assert "kota doldu" in capsys.readouterr().out
     assert set(d.onceki_sonuclar()) == {1, 2}  # 2 yanlış olsa da korunur
 
+    monkeypatch.setattr("sys.argv", ["x", "--devam", "--model", "model-b"])
+    with pytest.raises(SystemExit):  # farklı modelle sürdürülemez
+        d.main()
+
     kota_dolu[0], sorulan[:] = False, []
     monkeypatch.setattr("sys.argv", ["x", "--bekle", "0", "--devam"])
     d.main()
     assert SORULAR[0]["soru"] not in sorulan and SORULAR[1]["soru"] not in sorulan
     assert len(d.onceki_sonuclar()) == 30
-    assert "Doğruluk: 1/24" in capsys.readouterr().out
+    assert {k["model"] for k in d.onceki_sonuclar().values()} == {"model-a"}  # yedek kullanılmadı
+    cikti = capsys.readouterr().out
+    assert "Doğruluk: 1/24" in cikti and "ÖZET (model-a)" in cikti
+
+
+def test_yedek_model_kaydedilir(monkeypatch):
+    from types import SimpleNamespace
+    from google.genai.errors import APIError
+    from ai.agent import BIAgent
+
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    ajan = BIAgent(LocalDuckDBProvider("data/sales_data.csv"))
+    birincil, yedek = ajan.models
+    yogun = [True]
+
+    def uret(model, contents, config):
+        if model == birincil and yogun[0]:
+            raise APIError(503, {"error": {"message": "yoğun", "status": "UNAVAILABLE"}})
+        return SimpleNamespace(function_calls=[], text="cevap")
+
+    monkeypatch.setattr(ajan.client.models, "generate_content", uret)
+    ajan.chat("soru", [])
+    assert ajan.kullanilan_modeller == [yedek]
+    yogun[0] = False
+    ajan.chat("soru", [])
+    assert ajan.kullanilan_modeller == [birincil]
