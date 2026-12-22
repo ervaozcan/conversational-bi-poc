@@ -1,4 +1,6 @@
+import tempfile
 import threading
+from pathlib import Path
 
 import duckdb
 import pandas as pd
@@ -17,6 +19,15 @@ class LocalDuckDBProvider(BaseDataProvider):
         guvenli_yol = csv_path.replace("'", "''")
         self.conn.execute(f"CREATE TABLE sales AS SELECT * FROM read_csv_auto('{guvenli_yol}')")
         self._kilitle()
+
+    @classmethod
+    def tablodan(cls, df: pd.DataFrame) -> "LocalDuckDBProvider":
+        """Kullanıcının yüklediği tabloyu yükler. Her çağrı kendi geçici klasörünü kullanır
+        ve klasör hemen silinir; böylece kullanıcılar birbirinin verisini göremez."""
+        with tempfile.TemporaryDirectory() as klasor:
+            yol = Path(klasor) / "veri.csv"
+            df.to_csv(yol, index=False)  # kolon tiplerini (ör. tarih) DuckDB CSV'den tanır
+            return cls(str(yol))
 
     def _kilitle(self):
         """Veri yüklendikten sonra çağrılır; sıralama önemlidir."""

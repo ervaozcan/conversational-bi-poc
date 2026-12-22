@@ -5,3 +5,4 @@ duckdb
 google-genai
 python-dotenv
 openpyxl
+xlrd
