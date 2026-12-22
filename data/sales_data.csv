@@ -8,7 +8,7 @@ ORD-1006,2026-01-25,Ege,Aydın,Bireysel,Ev & Yaşam,Kahve Makinesi,20,4500,3200,
 ORD-1007,2026-02-01,Marmara,İstanbul,Bireysel,Tekstil,Ayakkabı,60,1900,1200,114000,42000
 ORD-1008,2026-02-05,Akdeniz,Mersin,Kurumsal,Gıda,Zeytinyağı,150,450,300,67500,22500
 ORD-1009,2026-02-10,Karadeniz,Trabzon,Bireysel,Teknoloji,Kulaklık,35,2100,1400,73500,24500
-ORD-1010,2026-02-14,İç Anadolu,Konya,Kurumsal,Tekstil,Çalışma Koltuğu,25,5200,3800,130000,35000
+ORD-1010,2026-02-14,İç Anadolu,Konya,Kurumsal,Ev & Yaşam,Çalışma Koltuğu,25,5200,3800,130000,35000
 ORD-1011,2026-02-20,Marmara,İstanbul,Kurumsal,Teknoloji,Laptop,8,26000,20500,208000,44000
 ORD-1012,2026-02-24,Ege,İzmir,Kurumsal,Ev & Yaşam,Masa Lambası,80,650,400,52000,20000
 ORD-1013,2026-03-02,Marmara,Kocaeli,Kurumsal,Teknoloji,Sunucu,2,120000,95000,240000,50000
@@ -21,7 +21,7 @@ ORD-1019,2026-04-03,Akdeniz,Antalya,Kurumsal,Teknoloji,Monitör,22,8800,6600,193
 ORD-1020,2026-04-08,İç Anadolu,Eskişehir,Bireysel,Tekstil,Ceket,30,3200,2100,96000,33000
 ORD-1021,2026-04-14,Marmara,İstanbul,Kurumsal,Teknoloji,Masaüstü PC,15,32000,25000,480000,105000
 ORD-1022,2026-04-19,Ege,İzmir,Bireysel,Tekstil,Ayakkabı,40,2100,1300,84000,32000
-ORD-1023,2026-04-25,Karadeniz,Ordu,Kurumsal,Gıda,Bal,80,600,420,48000,144000
+ORD-1023,2026-04-25,Karadeniz,Ordu,Kurumsal,Gıda,Bal,80,600,420,48000,14400
 ORD-1024,2026-05-02,Akdeniz,Mersin,Bireysel,Ev & Yaşam,Klima,6,28000,21000,168000,42000
 ORD-1025,2026-05-09,Marmara,Bursa,Kurumsal,Tekstil,Iş Elbisesi,200,850,550,170000,60000
 ORD-1026,2026-05-15,İç Anadolu,Ankara,Kurumsal,Teknoloji,Laptop,20,25500,20200,510000,106000
