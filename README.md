@@ -1,25 +1,57 @@
-#  Conversational BI Assistant (PoC)
+# Conversational BI Assistant (PoC)
 
-Doğal dil sorgularını SQL sorgularına, dinamik iş zekası grafiklerine ve otomatik analitik içgörülere dönüştüren LLM destekli Konuşmalı BI (İş Zekası) asistanı.
+CSV veya Excel dosyanızı yükleyin, Türkçe soru sorun. Asistan soruyu SQL'e çevirir, sorguyu verinizde çalıştırır ve sonucu açıklama, grafik ve KPI kartlarıyla gösterir. Üretilen SQL her grafiğin altında görülebilir.
 
-Bu proje; teknik SQL bilgisine ihtiyaç duymadan veri setleriyle doğal dilde sohbet edilmesini, anlık analitik sorgular çalıştırılmasını, otomatik KPI kartları üretilmesini ve sonuçların dışa aktarılmasını sağlar.
+**Teknolojiler:** Python, Streamlit, DuckDB, Google Gemini, Plotly
 
----
+Proje bir kavram kanıtıdır (PoC). SQL bilmeyen birinin kendi verisine soru sorabilmesini, bunu yaparken de modelin yazdığı SQL'e körü körüne güvenmemeyi amaçlar.
 
-##  Temel Özellikler
+## Nasıl Çalışır?
 
-- **Doğal Dil ile SQL & Analiz:** Kullanıcı sorularını ANSI SQL (DuckDB) sorgularına çevirerek veritabanını otomatik sorgular.
-- **Dinamik KPI Kartları:** ID ve kod sütunlarını ayırır; `SUM` ve `COUNT` sütunlarında toplamı, ortalama gibi toplanamayan sütunlarda en yüksek değeri gösterir.
-- **Etkileşimli Görselleştirme:** Veri tipine en uygun grafik türünü (Bar, Çizgi, Pasta) belirleyerek Plotly ile render eder.
-- **Veri Dışa Aktarma (Export):** Üretilen grafiklerin arkasındaki filtrelenmiş veriyi tek tıkla **Excel (`.xlsx`)** veya **CSV** formatında indirir.
-- **Hızlı Öneri Butonları:** Sık sorulan bölgesel, kategori ve satış odaklı analizleri tek tıkla tetikleyen hazır promptlar sunar.
-- **Aksiyon Alınabilir İçgörüler:** Her sorgu sonucunda öne çıkan trendleri, tepe noktalarını ve analizi derinleştirecek takip sorularını listeler.
-- **Esnek Veri Yükleme:** Sol menüden CSV veya Excel (`.xlsx`, `.xls`) dosyası yükleyerek anında özel veri setlerini analiz etme imkânı tanır.
-- **Hata Toleransı (Resilience):** API kota aşımları ve anlık sunucu yoğunluklarında (`503`, `429`) yarım saniye bekleyip yedek Gemini modeline geçer.
+1. Yüklenen dosya, bellekte çalışan bir DuckDB tablosuna dönüştürülür. Dosya yüklenmezse depodaki 30 siparişlik örnek satış verisi kullanılır.
+2. Soru, tablonun kolon adları ve tipleriyle birlikte Gemini'ye gönderilir.
+3. Gemini bir SQL sorgusu ve gerekiyorsa grafik ayarı önerir (function calling).
+4. Sorgu güvenlik denetiminden geçer ve DuckDB'de çalıştırılır.
+5. Gemini sonucu Türkçe yorumlar, uygulama grafiği ve KPI kartlarını çizer.
 
----
+## Özellikler
 
-##  Proje Mimarisi
+- **Kendi verinizle çalışma:** CSV, `.xlsx` ve `.xls` dosyaları okunur. Türkçe Excel'in noktalı virgüllü CSV'leri ve Windows Türkçe kodlaması desteklenir.
+- **Takip soruları:** "Peki sadece Marmara?" gibi sorular için son mesajlar da modele iletilir.
+- **Grafikler:** Çubuk, çizgi veya pasta grafik; türünü soruya göre model seçer.
+- **KPI kartları:** `SUM` ve `COUNT` kolonlarında toplamı, ortalama gibi toplanamayan kolonlarda en yüksek değeri gösterir.
+- **Dışa aktarma:** Grafiğin arkasındaki veri Excel veya CSV olarak indirilir.
+- **Yedek model:** Gemini yoğunsa veya kota dolduysa (`503`, `429`) istek yedek modele gönderilir.
+
+## Kurulum
+
+Bir [Gemini API anahtarı](https://aistudio.google.com/apikey) gerekir.
+
+```bash
+git clone https://github.com/ervaozcan/conversational-bi-poc.git
+cd conversational-bi-poc
+pip install -r requirements.txt
+```
+
+Proje klasöründe `.env` dosyası oluşturup anahtarı ekleyin. Bu dosya Git'e gönderilmez.
+
+```text
+GEMINI_API_KEY=anahtarınız
+```
+
+Uygulamayı başlatın:
+
+```bash
+streamlit run app.py
+```
+
+Örnek veriyle deneyebileceğiniz sorular:
+
+- Bölgelere göre toplam ciroyu göster.
+- En çok ciro getiren ilk 5 ürünü listele.
+- Aylara göre toplam ciro trendini göster.
+
+## Proje Yapısı
 
 ```text
 conversational-bi-poc/
@@ -30,12 +62,12 @@ conversational-bi-poc/
 │   ├── dosya.py            # Yüklenen CSV/Excel dosyasını okuma
 │   └── panel.py            # KPI kartları ve grafik oluşturma
 ├── data/
-│   └── sales_data.csv      # Varsayılan satış verisi
+│   └── sales_data.csv      # Örnek satış verisi (test seti de bunu kullanır)
 ├── providers/
 │   ├── base.py             # Veri sağlayıcı soyut arayüzü (Interface)
 │   ├── local_duckdb.py     # DuckDB tabanlı yerel SQL motoru
 │   ├── sql_guard.py        # Üretilen SQL'in güvenlik denetimi
-│   └── qlik_cloud.py       # Qlik Cloud genişletme arayüzü
+│   └── qlik_cloud.py       # Qlik Cloud için taslak (henüz çalışmıyor)
 ├── eval/
 │   ├── sorular.json        # 30 soruluk test seti
 │   └── degerlendir.py      # Doğruluk ölçüm betiği
@@ -44,10 +76,9 @@ conversational-bi-poc/
 ├── .gitignore              # Gizli dosyalar ve önbellek filtreleri
 ├── app.py                  # Streamlit arayüzü, KPI paneli ve indirme butonları
 ├── requirements.txt        # Python bağımlılıkları
+├── test_api.py             # Anahtara açık Gemini modellerini listeler
 └── README.md
 ```
-
----
 
 ## SQL Güvenliği
 
@@ -71,3 +102,11 @@ pytest
 python -m eval.degerlendir
 python -m eval.degerlendir --devam   # yarım kalırsa eksik ve hatalı soruları tamamlar
 ```
+
+## Sınırlar ve Sonraki Adımlar
+
+- **Gizlilik:** Kolon adları, sorular ve sorgu sonucunun en çok ilk 50 satırı Gemini'ye gönderilir. Kişisel veri maskeleme henüz yok, bu yüzden gerçek müşteri verisi yüklemeyin.
+- **Doğruluk:** Model yanlış SQL yazabilir. Test setiyle doğruluk ölçümü henüz tamamlanmadı; sonuç bitince buraya eklenecek.
+- **Veri kaynağı:** Şu an yalnızca CSV ve Excel destekleniyor, tek tabloyla çalışılıyor.
+
+Planlananlar: iş tanımları sözlüğü (net ciro, iade oranı, sepet ortalaması), KVKK için kişisel veri maskeleme ve salt okunur kullanıcıyla PostgreSQL bağlantısı.
