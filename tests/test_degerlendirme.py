@@ -3,6 +3,7 @@ import json
 import pandas as pd
 import pytest
 
+from ai.kullanim import Kullanim
 from eval.degerlendir import siralama_dogru, sonuc_dogru, soruyu_calistir
 from providers.local_duckdb import LocalDuckDBProvider
 
@@ -44,6 +45,7 @@ def test_sahte_ajanla_akis():
     class SahteAjan:
         sql = ""
         kullanilan_modeller = ["model-a"]
+        kullanim = Kullanim()
         def chat(self, soru, gecmis):
             return "cevap", db.run_query(self.sql), None, self.sql
 
@@ -64,6 +66,7 @@ def test_hatada_durur_ve_devam_eder(tmp_path, monkeypatch, capsys):
 
     class SahteAjan:
         models = ["model-a", "model-b"]
+        kullanim = Kullanim(istek=2, girdi=1000, cikti=100, dusunme=50)
         def __init__(self, saglayici):
             self.db = saglayici
         @property
