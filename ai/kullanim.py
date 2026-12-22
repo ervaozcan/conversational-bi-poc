@@ -13,7 +13,8 @@ _FLASH = [
     (date.min, 0.75, 0.075, 3.75),
     (date(2027, 1, 1), 1.50, 0.15, 7.50),
 ]
-FIYATLAR = {"gemini-3.8-flash": _FLASH, "gemini-3.6-flash": _FLASH}
+_FLASH_LITE = [(date.min, 0.30, 0.03, 2.50)]
+FIYATLAR = {"gemini-3.5-flash-lite": _FLASH_LITE, "gemini-3.8-flash": _FLASH, "gemini-3.6-flash": _FLASH}
 
 
 def maliyet_hesapla(model: str, girdi: int, onbellek: int, cikti: int, dusunme: int, gun: date = None):

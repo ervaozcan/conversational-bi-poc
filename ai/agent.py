@@ -8,8 +8,8 @@ from ai.kullanim import Kullanim
 from ai.prompts import SYSTEM_PROMPT_TEMPLATE
 
 class BIAgent:
-    # Güncel ve yüksek kapasiteli modeller (birincil yoğun olursa yedek devreye girer)
-    models = ["gemini-3.8-flash", "gemini-3.6-flash"]
+    # Birincil model hafif ve ucuz; yoğun olursa ya da kotası dolarsa yedek devreye girer
+    models = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
 
     def __init__(self, data_provider: BaseDataProvider):
         self.client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))

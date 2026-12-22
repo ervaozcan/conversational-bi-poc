@@ -51,6 +51,11 @@ def test_maliyet_tarihe_onbellege_ve_dusunmeye_gore(gun, beklenen):
     assert tutar == pytest.approx(beklenen)
 
 
+def test_flash_lite_fiyati():
+    tutar = maliyet_hesapla("gemini-3.5-flash-lite", 1_000_000, 200_000, 100_000, 200_000)
+    assert tutar == pytest.approx(0.30 * 0.8 + 0.03 * 0.2 + 2.50 * 0.3)
+
+
 def test_uygulamadaki_her_modelin_fiyati_var():
     for model in BIAgent.models:
         assert maliyet_hesapla(model, 1, 0, 1, 0) > 0
