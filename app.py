@@ -1,9 +1,11 @@
 import io
+import time
 import streamlit as st
 import pandas as pd
 from dotenv import load_dotenv
 from providers.local_duckdb import LocalDuckDBProvider
 from ai.agent import BIAgent
+from ai.kullanim import Kullanim
 from arayuz.dosya import DosyaOkunamadi, dosya_oku
 from arayuz.panel import grafik_olustur, kpi_kartlari
 
@@ -47,6 +49,11 @@ if st.session_state.get("veri_kimligi") != veri_kimligi:
 if uploaded_file is not None:
     st.sidebar.success(f"✅ Yüklendi: {uploaded_file.name}")
 
+# Sohbet sıfırlansa da harcanan token geri gelmez; bu yüzden toplam ayrı tutulur
+if "toplam_kullanim" not in st.session_state:
+    st.session_state.toplam_kullanim = Kullanim()
+kullanim_alani = st.sidebar.empty()  # soru cevaplandıktan sonra, en altta doldurulur
+
 # --- ARAYÜZ DÜZENİ ---
 left_col, right_col = st.columns([1, 1])
 
@@ -56,6 +63,8 @@ with left_col:
     for msg in st.session_state.messages:
         with st.chat_message(msg["role"]):
             st.write(msg["content"])
+            if "kullanim" in msg:
+                st.caption(msg["kullanim"])
 
     st.markdown("💡 **Örnek Başlangıç Soruları:**")
     prompt_cols = st.columns(3)
@@ -81,10 +90,17 @@ with left_col:
                 try:
                     # Hız için modele yalnızca son 4 mesaj gönderilir
                     api_history = [{"role": m["role"], "content": m["content"]} for m in st.session_state.messages[-5:-1]]
-                    response_text, df, chart_config, sql_query = st.session_state.agent.chat(user_input, api_history)
+                    basla = time.perf_counter()
+                    try:
+                        response_text, df, chart_config, sql_query = st.session_state.agent.chat(user_input, api_history)
+                    finally:
+                        # Yarıda kalan soru da token harcamış olabilir
+                        st.session_state.toplam_kullanim += st.session_state.agent.kullanim
+                    kullanim = f"{time.perf_counter() - basla:.1f} sn · {st.session_state.agent.kullanim.ozet()}"
                     
                     st.write(response_text)
-                    st.session_state.messages.append({"role": "assistant", "content": response_text})
+                    st.caption(kullanim)
+                    st.session_state.messages.append({"role": "assistant", "content": response_text, "kullanim": kullanim})
                     
                     if df is not None and chart_config is not None:
                         st.session_state.charts_history.append({
@@ -156,3 +172,9 @@ with right_col:
             st.divider()
     else:
         st.info("Henüz bir grafik oluşturulmadı. Sol panelden soru sorarak analiz başlatabilirsiniz.")
+
+with kullanim_alani.container():
+    st.markdown("---")
+    st.markdown("**Bu oturumdaki kullanım**")
+    st.write(st.session_state.toplam_kullanim.ozet())
+    st.caption("Maliyet, Gemini'nin ücretli tarifesine göre tahmindir. Ücretsiz kotada ödeme yapılmaz.")

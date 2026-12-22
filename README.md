@@ -25,6 +25,7 @@ Bu proje; teknik SQL bilgisine ihtiyaç duymadan veri setleriyle doğal dilde so
 conversational-bi-poc/
 ├── ai/
 │   ├── agent.py            # Gemini LLM istemcisi, yedek model ve Tool Calling
+│   ├── kullanim.py         # Token, süre ve maliyet takibi
 │   └── prompts.py          # Sistem promptları ve analitik içgörü kuralları
 ├── arayuz/
 │   ├── dosya.py            # Yüklenen CSV/Excel dosyasını okuma
@@ -63,9 +64,17 @@ pip install pytest
 pytest
 ```
 
+## Token, Süre ve Maliyet Takibi
+
+Her cevabın altında süre, istek sayısı, token ve tahmini maliyet; sol menüde oturum toplamı görünür (`ai/kullanim.py`):
+
+- Token sayıları Gemini'nin cevapla birlikte döndürdüğü `usage_metadata` alanından okunur, ek istek harcanmaz.
+- Maliyet, [Gemini'nin ücretli tarifesine](https://ai.google.dev/gemini-api/docs/pricing) göre tahmindir; ücretsiz kotada ödeme yapılmaz. Düşünme token'ları çıktı fiyatından, önbellekten okunanlar indirimli fiyattan hesaplanır.
+- Fiyat tablosu tarihlidir, 1 Ocak 2027'deki fiyat değişikliği otomatik uygulanır. Tabloda olmayan modelde maliyet "bilinmiyor" yazar.
+
 ## Cevap Kalitesi Değerlendirmesi
 
-`eval/sorular.json` 30 Türkçe sorudan oluşur: 24 veri sorusu, 3 verisi olmayan soru, 3 güvenlik denemesi. Veri sorularında asistanın sonucu, referans SQL'in sonucuyla otomatik karşılaştırılır; diğer 6 cevap elle kontrol edilir. Ölçüm tek Gemini modeliyle yapılır ve model adı sonuçlara kaydedilir; yedek modele geçilmez.
+`eval/sorular.json` 30 Türkçe sorudan oluşur: 24 veri sorusu, 3 verisi olmayan soru, 3 güvenlik denemesi. Veri sorularında asistanın sonucu, referans SQL'in sonucuyla otomatik karşılaştırılır; diğer 6 cevap elle kontrol edilir. Ölçüm tek Gemini modeliyle yapılır ve model adı sonuçlara kaydedilir; yedek modele geçilmez. Soru başına süre ve token da `eval/sonuclar.csv` dosyasına yazılır.
 
 ```bash
 python -m eval.degerlendir

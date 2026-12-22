@@ -4,6 +4,7 @@ from google import genai
 from google.genai import types
 from google.genai.errors import APIError
 from providers.base import BaseDataProvider
+from ai.kullanim import Kullanim
 from ai.prompts import SYSTEM_PROMPT_TEMPLATE
 
 class BIAgent:
@@ -14,6 +15,7 @@ class BIAgent:
         self.client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
         self.data_provider = data_provider
         self.kullanilan_modeller = []  # son chat() çağrısında cevap veren modeller
+        self.kullanim = Kullanim()     # son chat() çağrısının token, süre ve maliyeti
 
     def get_tools(self):
         execute_sql_func = types.FunctionDeclaration(
@@ -52,11 +54,13 @@ class BIAgent:
         last_error = None
         for model_name in self.models:
             try:
+                basla = time.perf_counter()
                 yanit = self.client.models.generate_content(
                     model=model_name,
                     contents=contents,
                     config=config
                 )
+                self.kullanim += Kullanim.yanittan(model_name, yanit, time.perf_counter() - basla)
                 if model_name not in self.kullanilan_modeller:
                     self.kullanilan_modeller.append(model_name)
                 return yanit
@@ -72,6 +76,7 @@ class BIAgent:
 
     def chat(self, user_message: str, history: list):
         self.kullanilan_modeller = []
+        self.kullanim = Kullanim()
         system_prompt = SYSTEM_PROMPT_TEMPLATE.format(db_schema=self.data_provider.get_schema())
         
         config = types.GenerateContentConfig(

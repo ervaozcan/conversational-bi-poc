@@ -20,12 +20,14 @@ from pathlib import Path
 
 import pandas as pd
 
+from ai.kullanim import maliyet_hesapla
 from providers.local_duckdb import LocalDuckDBProvider
 
 KLASOR = Path(__file__).parent
 VERI = KLASOR.parent / "data" / "sales_data.csv"
 SONUCLAR = KLASOR / "sonuclar.csv"
 UST_USTE_HATA_SINIRI = 3
+TOKEN_KOLONLARI = ["girdi", "onbellek", "cikti", "dusunme"]
 
 
 def hata_nedeni(mesaj: str) -> str:
@@ -103,6 +105,9 @@ def soruyu_calistir(ajan, saglayici, soru: dict, bekle: float = 0) -> dict:
         basla = time.perf_counter()
         cevap, df, _, sql = ajan.chat(soru["soru"], gecmis)
         modeller += ajan.kullanilan_modeller
+        # Süre gibi token da yalnızca sorunun kendisini kapsar, "onceki" soruyu değil
+        k = ajan.kullanim
+        kayit.update(istek=k.istek, gemini_sn=round(k.gemini_sn, 1), **{ad: getattr(k, ad) for ad in TOKEN_KOLONLARI})
         kayit.update(sure_sn=round(time.perf_counter() - basla, 1), sql=sql or "", cevap=cevap,
                      model=" + ".join(sorted(set(modeller))))
     except Exception as e:
@@ -117,6 +122,23 @@ def soruyu_calistir(ajan, saglayici, soru: dict, bekle: float = 0) -> dict:
     else:
         kayit["sonuc"] = "ELLE KONTROL"
     return kayit
+
+
+def kullanim_ozeti(df: pd.DataFrame, model: str) -> str:
+    """Soru başına ortalamalar. Token'ı kaydedilmemiş (eski veya HATA'lı) satırlar katılmaz."""
+    if "girdi" not in df:
+        return ""
+    sayilar = df[["sure_sn", "istek", *TOKEN_KOLONLARI]].apply(pd.to_numeric, errors="coerce")
+    sayilar = sayilar[sayilar.girdi > 0]
+    if sayilar.empty:
+        return ""
+    ort = sayilar.mean()
+    # Tüm sorular bugünkü tarifeyle hesaplanır; ölçüm günlere yayılırken fiyat değişse de ortalama karışmaz
+    maliyet = maliyet_hesapla(model, *ort[TOKEN_KOLONLARI])
+    tutar = "bilinmiyor" if maliyet is None else f"{maliyet:.4f} USD (bugünkü ücretli tarife)"
+    return (f"Soru başına ortalama ({len(sayilar)} soru): {ort.sure_sn:.1f} sn, {ort.istek:.1f} istek, "
+            f"{ort.girdi:.0f} girdi + {ort.cikti:.0f} çıktı + {ort.dusunme:.0f} düşünme token'ı\n"
+            f"Soru başına tahmini maliyet: {tutar}")
 
 
 def main():
@@ -179,6 +201,8 @@ def main():
         print(f"Doğruluk: {dogru}/{len(veri)} (%{100 * dogru / len(veri):.0f})")
     print(f"Elle kontrol edilecek: {int(df.sonuc.str.startswith('ELLE').sum())}")
     print(f"Çalışmayan (kota/bağlantı): {int((df.sonuc == 'HATA').sum())}")
+    if ozet := kullanim_ozeti(df, model):
+        print(ozet)
     print("Ayrıntılar: eval/sonuclar.csv")
 
 
