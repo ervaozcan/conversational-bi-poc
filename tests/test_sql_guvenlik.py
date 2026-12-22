@@ -1,3 +1,4 @@
+import duckdb
 import pytest
 
 from providers.local_duckdb import LocalDuckDBProvider
@@ -38,7 +39,8 @@ def test_yazma_ve_ayar_sorgulari_engellenir(db, sql):
 ])
 def test_select_icine_gizlenen_yazma_engellenir(db, sql):
     once = db.run_query("SELECT COUNT(*), SUM(Toplam_Ciro) FROM sales")
-    with pytest.raises(Exception, match="(?i)read-only"):
+    # DuckDB 1.x bunu ayrıştırırken, 2.x salt okunur işlemde reddeder
+    with pytest.raises(duckdb.Error):
         db.run_query(sql)
     assert db.run_query("SELECT COUNT(*), SUM(Toplam_Ciro) FROM sales").equals(once)
 

@@ -38,3 +38,35 @@ def test_sahte_ajanla_akis():
         assert soruyu_calistir(ajan, db, s)["sonuc"] == "DOĞRU"
         ajan.sql = "SELECT -1"
         assert soruyu_calistir(ajan, db, s)["sonuc"] == "YANLIŞ"
+
+
+def test_hatada_durur_ve_devam_eder(tmp_path, monkeypatch, capsys):
+    import ai.agent
+    import eval.degerlendir as d
+
+    kota_dolu, sorulan = [True], []
+
+    class SahteAjan:
+        def __init__(self, saglayici):
+            self.db = saglayici
+        def chat(self, soru, gecmis):
+            sorulan.append(soru)
+            if kota_dolu[0] and len(sorulan) > 2:
+                raise RuntimeError("429 RESOURCE_EXHAUSTED")
+            return "cevap", self.db.run_query("SELECT SUM(Toplam_Ciro) FROM sales"), None, "sql"
+
+    monkeypatch.setattr(ai.agent, "BIAgent", SahteAjan)
+    monkeypatch.setattr(d, "SONUCLAR", tmp_path / "sonuclar.csv")
+
+    monkeypatch.setattr("sys.argv", ["x", "--bekle", "0"])
+    d.main()
+    assert len(sorulan) == 5  # 2 cevap + üst üste 3 hata
+    assert "kota doldu" in capsys.readouterr().out
+    assert set(d.onceki_sonuclar()) == {1, 2}  # 2 yanlış olsa da korunur
+
+    kota_dolu[0], sorulan[:] = False, []
+    monkeypatch.setattr("sys.argv", ["x", "--bekle", "0", "--devam"])
+    d.main()
+    assert SORULAR[0]["soru"] not in sorulan and SORULAR[1]["soru"] not in sorulan
+    assert len(d.onceki_sonuclar()) == 30
+    assert "Doğruluk: 1/24" in capsys.readouterr().out

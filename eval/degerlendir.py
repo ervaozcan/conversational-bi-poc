@@ -4,6 +4,7 @@ Kullanım (proje klasöründe):
     python -m eval.degerlendir               # 30 sorunun tamamı
     python -m eval.degerlendir --idler 1 5   # yalnızca seçilen sorular
     python -m eval.degerlendir --bekle 15    # kota hatası alırsanız bekleme süresini artırın
+    python -m eval.degerlendir --devam       # yarım kalan ölçümde yalnızca eksik ve HATA'lı sorular
 
 Doğru cevap elle yazılmaz: referans SQL aynı veride çalıştırılır ve
 asistanın son sorgusunun sonucuyla karşılaştırılır.
@@ -20,6 +21,29 @@ from providers.local_duckdb import LocalDuckDBProvider
 
 KLASOR = Path(__file__).parent
 VERI = KLASOR.parent / "data" / "sales_data.csv"
+SONUCLAR = KLASOR / "sonuclar.csv"
+UST_USTE_HATA_SINIRI = 3
+
+
+def hata_nedeni(mesaj: str) -> str:
+    if "429" in mesaj or "RESOURCE_EXHAUSTED" in mesaj:
+        return "kota doldu"
+    if "503" in mesaj or "UNAVAILABLE" in mesaj:
+        return "sunucu yoğun"
+    return " ".join(mesaj.split())[:100]
+
+
+def kaydet(kayitlar: dict):
+    sirali = [kayitlar[i] for i in sorted(kayitlar)]
+    pd.DataFrame(sirali).to_csv(SONUCLAR, index=False, encoding="utf-8-sig")
+
+
+def onceki_sonuclar() -> dict:
+    """HATA dışındaki kayıtlar korunur; yanlış cevaplar tekrar sorulmaz, yoksa oran şişer."""
+    if not SONUCLAR.exists():
+        return {}
+    df = pd.read_csv(SONUCLAR, encoding="utf-8-sig", keep_default_na=False)
+    return {int(k["id"]): k for k in df.to_dict("records") if k["sonuc"] != "HATA"}
 
 
 def _esit(a, b) -> bool:
@@ -83,6 +107,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--bekle", type=float, default=5, help="sorular arası bekleme (sn)")
     p.add_argument("--idler", type=int, nargs="*")
+    p.add_argument("--devam", action="store_true", help="önceki sonuçları koru, eksikleri tamamla")
     args = p.parse_args()
 
     from dotenv import load_dotenv
@@ -95,7 +120,9 @@ def main():
 
     referans = LocalDuckDBProvider(str(VERI))
     satir_sayisi = "SELECT COUNT(*), SUM(Toplam_Ciro) FROM sales"
-    kayitlar = []
+    kayitlar = onceki_sonuclar() if args.devam else {}
+    sorular = [s for s in sorular if s["id"] not in kayitlar]
+    ust_uste_hata = 0
     for soru in sorular:
         saglayici = LocalDuckDBProvider(str(VERI))  # her soru temiz veriyle başlar
         kayit = soruyu_calistir(BIAgent(saglayici), referans, soru, args.bekle)
@@ -105,12 +132,21 @@ def main():
             except Exception:
                 saglam = False
             kayit["sonuc"] = "ELLE KONTROL (veri değişmedi)" if saglam else "YANLIŞ (veri değişti)"
-        kayitlar.append(kayit)
-        print(f"[{kayit['id']:>2}] {kayit['sonuc']:<30} {soru['soru']}", flush=True)
+        kayitlar[kayit["id"]] = kayit
+        kaydet(kayitlar)  # her sorudan sonra yazılır; yarıda kesilirse sonuçlar kaybolmaz
+        sure = f"{kayit['sure_sn']} sn" if kayit["sure_sn"] is not None else ""
+        print(f"[{kayit['id']:>2}] {kayit['sonuc']:<30} {sure:>8}  {soru['soru']}", flush=True)
+        if kayit["sonuc"] == "HATA":
+            print(f"     Neden: {hata_nedeni(kayit['cevap'])}", flush=True)
+            ust_uste_hata += 1
+            if ust_uste_hata == UST_USTE_HATA_SINIRI:
+                print(f"\nÜst üste {ust_uste_hata} hata alındı, durduruldu. Sonra --devam ile sürdürün.")
+                break
+        else:
+            ust_uste_hata = 0
         time.sleep(args.bekle)
 
-    df = pd.DataFrame(kayitlar)
-    df.to_csv(KLASOR / "sonuclar.csv", index=False, encoding="utf-8-sig")
+    df = pd.DataFrame([kayitlar[i] for i in sorted(kayitlar)])
 
     veri = df[(df.tur == "veri") & (df.sonuc != "HATA")]
     dogru = int((veri.sonuc == "DOĞRU").sum())
