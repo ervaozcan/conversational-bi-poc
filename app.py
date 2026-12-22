@@ -6,7 +6,7 @@ from providers.local_duckdb import LocalDuckDBProvider
 from ai.agent import BIAgent
 from arayuz.dosya import DosyaOkunamadi, dosya_oku
 from arayuz.oneriler import SATIS_SORULARI, ornek_sorular
-from arayuz.panel import grafik_olustur, kpi_kartlari
+from arayuz.panel import grafik_olustur, kisa_sayi, kpi_kartlari, tam_sayi
 
 load_dotenv(override=True)
 
@@ -117,8 +117,10 @@ with right_col:
             st.markdown(f"### {item['baslik']}")
             
             # KPI Kartları
-            for kolon, (baslik, deger) in zip(st.columns(3), kpi_kartlari(df, sql)):
-                kolon.metric(baslik, deger)
+            for kolon, (baslik, deger) in zip(st.columns([1, 2, 2]), kpi_kartlari(df, sql)):
+                kisa, tam = kisa_sayi(deger), tam_sayi(deger)
+                # Sayı kısaltıldıysa tam hali ipucunda görünür
+                kolon.metric(baslik, kisa, help=tam if tam != kisa else None)
 
             # Grafik
             if cfg is not None:

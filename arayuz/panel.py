@@ -53,19 +53,36 @@ def toplanabilir_kolonlar(sql: str, df: pd.DataFrame) -> set:
 
 
 def kpi_kartlari(df: pd.DataFrame, sql: str) -> list:
-    """(başlık, değer) listesi: SUM/COUNT kolonlarında toplam, diğerlerinde en yüksek değer."""
-    kartlar = [("Satır / Grup Sayısı", str(len(df)))]
+    """(başlık, sayı) listesi: SUM/COUNT kolonlarında toplam, diğerlerinde en yüksek değer."""
+    kartlar = [("Satır Sayısı", len(df))]
     toplanabilir = toplanabilir_kolonlar(sql, df)
     sayisal = [
         k for k in df.select_dtypes(include="number").columns
         if not kimlik_mi(k) and df[k].notna().any()
     ]
     for kolon in sayisal[:2]:
+        ad = str(kolon).replace("_", " ")
         if kolon in toplanabilir:
-            kartlar.append((f"Toplam {kolon}", f"{df[kolon].sum():,.2f}"))
+            # Kolon adı zaten "Toplam_Ciro" ise "Toplam Toplam Ciro" yazılmaz
+            baslik = ad if ad.lower().startswith("toplam") else f"Toplam {ad}"
+            kartlar.append((baslik, df[kolon].sum()))
         else:
-            kartlar.append((f"En yüksek {kolon}", f"{df[kolon].max():,.2f}"))
+            kartlar.append((f"En yüksek {ad}", df[kolon].max()))
     return kartlar
+
+
+def tam_sayi(sayi) -> str:
+    """Türkçe biçim: 1234.5 -> '1.234,50', tam sayılarda kuruş yazılmaz."""
+    metin = f"{sayi:,.2f}".removesuffix(".00")
+    return metin.translate(str.maketrans(",.", ".,"))
+
+
+def kisa_sayi(sayi) -> str:
+    """Karta sığan yazım: 10 milyondan büyük sayılar kısaltılır (12.345.678 -> '12,35 Mn')."""
+    for sinir, birim in ((1e9, "Mr"), (1e6, "Mn")):
+        if abs(sayi) >= max(sinir, 1e7):
+            return f"{tam_sayi(sayi / sinir)} {birim}"
+    return tam_sayi(round(sayi) if abs(sayi) >= 1e6 else sayi)
 
 
 def grafik_olustur(df: pd.DataFrame, cfg: dict):
