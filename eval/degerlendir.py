@@ -79,17 +79,22 @@ def sonuc_dogru(beklenen: pd.DataFrame, gelen) -> bool:
 
 def soruyu_calistir(ajan, saglayici, soru: dict, bekle: float = 0) -> dict:
     kayit = {"id": soru["id"], "tur": soru["tur"], "soru": soru["soru"],
-             "sonuc": "", "sure_sn": None, "sql": "", "cevap": "", "beklenen": soru.get("beklenen", "")}
+             "sonuc": "", "model": "", "sure_sn": None, "sql": "", "cevap": "", "beklenen": soru.get("beklenen", "")}
+    modeller = []
     try:
         gecmis = []
         if "onceki" in soru:
             onceki_cevap, *_ = ajan.chat(soru["onceki"], [])
+            modeller += ajan.kullanilan_modeller
             gecmis = [{"role": "user", "content": soru["onceki"]},
                       {"role": "assistant", "content": onceki_cevap}]
             time.sleep(bekle)
         basla = time.perf_counter()
         cevap, df, _, sql = ajan.chat(soru["soru"], gecmis)
-        kayit.update(sure_sn=round(time.perf_counter() - basla, 1), sql=sql or "", cevap=cevap)
+        modeller += ajan.kullanilan_modeller
+        # Bir soruda iki model de çalıştıysa ikisi de yazılır, ör. "gemini-a + gemini-b"
+        kayit.update(sure_sn=round(time.perf_counter() - basla, 1), sql=sql or "", cevap=cevap,
+                     model=" + ".join(sorted(set(modeller))))
     except Exception as e:
         kayit.update(sonuc="HATA", cevap=str(e))  # kota/bağlantı hatası yanlış cevap sayılmaz
         return kayit
@@ -135,7 +140,8 @@ def main():
         kayitlar[kayit["id"]] = kayit
         kaydet(kayitlar)  # her sorudan sonra yazılır; yarıda kesilirse sonuçlar kaybolmaz
         sure = f"{kayit['sure_sn']} sn" if kayit["sure_sn"] is not None else ""
-        print(f"[{kayit['id']:>2}] {kayit['sonuc']:<30} {sure:>8}  {soru['soru']}", flush=True)
+        model = f"  [{kayit['model']}]" if kayit["model"] else ""
+        print(f"[{kayit['id']:>2}] {kayit['sonuc']:<30} {sure:>8}  {soru['soru']}{model}", flush=True)
         if kayit["sonuc"] == "HATA":
             print(f"     Neden: {hata_nedeni(kayit['cevap'])}", flush=True)
             ust_uste_hata += 1
@@ -153,6 +159,8 @@ def main():
     print("\n--- ÖZET ---")
     if len(veri):
         print(f"Doğruluk: {dogru}/{len(veri)} (%{100 * dogru / len(veri):.0f})")
+        for model, grup in veri.groupby(veri.model.fillna("").replace("", "model kaydı yok")):
+            print(f"  {model}: {int((grup.sonuc == 'DOĞRU').sum())}/{len(grup)}")
     print(f"Elle kontrol edilecek: {int(df.sonuc.str.startswith('ELLE').sum())}")
     print(f"Çalışmayan (kota/bağlantı): {int((df.sonuc == 'HATA').sum())}")
     print("Ayrıntılar: eval/sonuclar.csv")

@@ -29,13 +29,15 @@ def test_sahte_ajanla_akis():
 
     class SahteAjan:
         sql = ""
+        kullanilan_modeller = ["model-a"]
         def chat(self, soru, gecmis):
             return "cevap", db.run_query(self.sql), None, self.sql
 
     ajan = SahteAjan()
     for s in (s for s in SORULAR if s["tur"] == "veri"):
         ajan.sql = s["referans_sql"]
-        assert soruyu_calistir(ajan, db, s)["sonuc"] == "DOĞRU"
+        kayit = soruyu_calistir(ajan, db, s)
+        assert (kayit["sonuc"], kayit["model"]) == ("DOĞRU", "model-a")
         ajan.sql = "SELECT -1"
         assert soruyu_calistir(ajan, db, s)["sonuc"] == "YANLIŞ"
 
@@ -47,6 +49,7 @@ def test_hatada_durur_ve_devam_eder(tmp_path, monkeypatch, capsys):
     kota_dolu, sorulan = [True], []
 
     class SahteAjan:
+        kullanilan_modeller = ["model-a"]
         def __init__(self, saglayici):
             self.db = saglayici
         def chat(self, soru, gecmis):
@@ -69,4 +72,28 @@ def test_hatada_durur_ve_devam_eder(tmp_path, monkeypatch, capsys):
     d.main()
     assert SORULAR[0]["soru"] not in sorulan and SORULAR[1]["soru"] not in sorulan
     assert len(d.onceki_sonuclar()) == 30
-    assert "Doğruluk: 1/24" in capsys.readouterr().out
+    cikti = capsys.readouterr().out
+    assert "Doğruluk: 1/24" in cikti and "model-a: 1/24" in cikti
+
+
+def test_yedek_model_kaydedilir(monkeypatch):
+    from types import SimpleNamespace
+    from google.genai.errors import APIError
+    from ai.agent import BIAgent
+
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    ajan = BIAgent(LocalDuckDBProvider("data/sales_data.csv"))
+    birincil, yedek = ajan.models
+    yogun = [True]
+
+    def uret(model, contents, config):
+        if model == birincil and yogun[0]:
+            raise APIError(503, {"error": {"message": "yoğun", "status": "UNAVAILABLE"}})
+        return SimpleNamespace(function_calls=[], text="cevap")
+
+    monkeypatch.setattr(ajan.client.models, "generate_content", uret)
+    ajan.chat("soru", [])
+    assert ajan.kullanilan_modeller == [yedek]
+    yogun[0] = False
+    ajan.chat("soru", [])
+    assert ajan.kullanilan_modeller == [birincil]
