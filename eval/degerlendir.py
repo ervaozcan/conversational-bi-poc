@@ -80,6 +80,14 @@ def sonuc_dogru(beklenen: pd.DataFrame, gelen) -> bool:
     return True
 
 
+def siralama_dogru(beklenen: pd.DataFrame, gelen) -> bool:
+    """"En yüksek/en düşük hangisi?" soruları için: asistan yalnızca birinciyi de, sıralı listeyi de
+    döndürebilir. Gelen her satır, tam sıralamada aynı sıradaki satırla uyuşmalıdır."""
+    if gelen is None or not 1 <= len(gelen) <= len(beklenen):
+        return False
+    return all(_satir_uyuyor(b, g) for b, g in zip(beklenen.values.tolist(), gelen.values.tolist()))
+
+
 def soruyu_calistir(ajan, saglayici, soru: dict, bekle: float = 0) -> dict:
     kayit = {"id": soru["id"], "tur": soru["tur"], "soru": soru["soru"],
              "sonuc": "", "model": "", "sure_sn": None, "sql": "", "cevap": "", "beklenen": soru.get("beklenen", "")}
@@ -104,7 +112,8 @@ def soruyu_calistir(ajan, saglayici, soru: dict, bekle: float = 0) -> dict:
     if soru["tur"] == "veri":
         beklenen = saglayici.run_query(soru["referans_sql"])
         kayit["beklenen"] = beklenen.to_json(orient="values", force_ascii=False)
-        kayit["sonuc"] = "DOĞRU" if sonuc_dogru(beklenen, df) else "YANLIŞ"
+        dogru_mu = siralama_dogru if soru.get("siralama") else sonuc_dogru
+        kayit["sonuc"] = "DOĞRU" if dogru_mu(beklenen, df) else "YANLIŞ"
     else:
         kayit["sonuc"] = "ELLE KONTROL"
     return kayit
