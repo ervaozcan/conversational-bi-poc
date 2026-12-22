@@ -1,11 +1,11 @@
-import os
 import io
 import streamlit as st
 import pandas as pd
-import plotly.express as px
 from dotenv import load_dotenv
 from providers.local_duckdb import LocalDuckDBProvider
 from ai.agent import BIAgent
+from arayuz.dosya import DosyaOkunamadi, dosya_oku
+from arayuz.panel import grafik_olustur, kpi_kartlari
 
 load_dotenv(override=True)
 
@@ -19,24 +19,8 @@ uploaded_file = st.sidebar.file_uploader(
     type=["csv", "xlsx", "xls"]
 )
 
-active_data_path = "data/sales_data.csv"
-
-if uploaded_file is not None:
-    if st.session_state.get("last_uploaded_filename") != uploaded_file.name:
-        os.makedirs("data", exist_ok=True)
-        temp_path = "data/uploaded_temp.csv"
-        
-        if uploaded_file.name.endswith(".csv"):
-            df_uploaded = pd.read_csv(uploaded_file)
-        else:
-            df_uploaded = pd.read_excel(uploaded_file)
-            
-        df_uploaded.to_csv(temp_path, index=False)
-        st.session_state.last_uploaded_filename = uploaded_file.name
-        st.session_state.uploaded_temp_path = temp_path
-        st.sidebar.success(f"✅ Yüklendi: {uploaded_file.name}")
-    
-    active_data_path = st.session_state.get("uploaded_temp_path", "data/sales_data.csv")
+# Streamlit her yüklemeye ayrı kimlik verir; aynı adlı güncel dosya da böylece yeniden okunur
+veri_kimligi = uploaded_file.file_id if uploaded_file is not None else "ornek"
 
 st.sidebar.markdown("---")
 if st.sidebar.button("🗑️ Sohbeti ve Paneli Sıfırla", use_container_width=True):
@@ -45,12 +29,23 @@ if st.sidebar.button("🗑️ Sohbeti ve Paneli Sıfırla", use_container_width=
     st.rerun()
 
 # --- VERİ KÜMESİ BAŞLATMA ---
-if "current_data_path" not in st.session_state or st.session_state.current_data_path != active_data_path:
-    st.session_state.current_data_path = active_data_path
-    st.session_state.provider = LocalDuckDBProvider(active_data_path)
-    st.session_state.agent = BIAgent(st.session_state.provider)
+if st.session_state.get("veri_kimligi") != veri_kimligi:
+    if uploaded_file is None:
+        provider = LocalDuckDBProvider("data/sales_data.csv")
+    else:
+        try:
+            provider = LocalDuckDBProvider.tablodan(dosya_oku(uploaded_file.name, uploaded_file.getvalue()))
+        except DosyaOkunamadi as e:
+            st.error(str(e))
+            st.stop()
+    st.session_state.provider = provider
+    st.session_state.agent = BIAgent(provider)
     st.session_state.messages = []
     st.session_state.charts_history = []
+    st.session_state.veri_kimligi = veri_kimligi
+
+if uploaded_file is not None:
+    st.sidebar.success(f"✅ Yüklendi: {uploaded_file.name}")
 
 # --- ARAYÜZ DÜZENİ ---
 left_col, right_col = st.columns([1, 1])
@@ -118,28 +113,17 @@ with right_col:
 
             st.markdown(f"### {cfg['title']}")
             
-            # KPI Kartları (IndexError düzeltilmiş)
-            numeric_cols = [c for c in df.select_dtypes(include='number').columns if not any(x in c.upper() for x in ['ID', 'NO', 'KOD'])]
-            kpi_cols = st.columns(3)
-            kpi_cols[0].metric("Satır / Grup Sayısı", len(df))
-            
-            if len(numeric_cols) > 0:
-                val1 = df[numeric_cols[0]].sum()
-                kpi_cols[1].metric(f"Toplam {numeric_cols[0]}", f"{val1:,.2f}")
-            if len(numeric_cols) > 1:
-                val2 = df[numeric_cols[1]].sum()
-                kpi_cols[2].metric(f"Toplam {numeric_cols[1]}", f"{val2:,.2f}")
-            
-            # Grafik
-            if cfg["chart_type"] == "bar":
-                fig = px.bar(df, x=cfg["x_column"], y=cfg["y_column"])
-            elif cfg["chart_type"] == "line":
-                fig = px.line(df, x=cfg["x_column"], y=cfg["y_column"])
-            elif cfg["chart_type"] == "pie":
-                fig = px.pie(df, names=cfg["x_column"], values=cfg["y_column"])
+            # KPI Kartları
+            for kolon, (baslik, deger) in zip(st.columns(3), kpi_kartlari(df, sql)):
+                kolon.metric(baslik, deger)
 
-            st.plotly_chart(fig, use_container_width=True, key=f"chart_{idx}")
-            
+            # Grafik
+            fig = grafik_olustur(df, cfg)
+            if fig is not None:
+                st.plotly_chart(fig, use_container_width=True, key=f"chart_{idx}")
+            else:
+                st.warning("Bu sonuç için grafik çizilemedi. Veriler aşağıdaki detaylarda.")
+
             # Ham Veri, SQL ve İndirme Butonları
             with st.expander(f"'{cfg['title']}' Detayları, SQL Sorgusu ve İndirme"):
                 if sql:
