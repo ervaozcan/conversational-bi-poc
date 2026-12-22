@@ -1,6 +1,6 @@
 # Conversational BI Assistant (PoC)
 
-Konuşmalı iş zekası (conversational BI) asistanı. CSV veya Excel dosyanızı yükleyin, Türkçe soru sorun. Asistan soruyu SQL'e çevirir, sorguyu verinizde çalıştırır ve sonucu açıklama, grafik ve KPI kartlarıyla gösterir. Üretilen SQL her grafiğin altında görülebilir.
+Konuşmalı iş zekası (conversational BI) asistanı. CSV veya Excel dosyanızı yükleyin, Türkçe soru sorun. Asistan soruyu SQL'e çevirir, sorguyu verinizde çalıştırır ve sonucu açıklama, veri tablosu, KPI kartları ve uygun olduğunda grafikle gösterir. Üretilen SQL her sonucun altında görülebilir.
 
 **Teknolojiler:** Python, Streamlit, DuckDB, Google Gemini, Plotly
 
@@ -18,15 +18,16 @@ Proje bir kavram kanıtıdır (PoC). Modelin yazdığı SQL'e körü körüne g�
 2. Soru, tablonun kolon adları ve tipleriyle birlikte Gemini'ye gönderilir.
 3. Gemini bir SQL sorgusu ve gerekiyorsa grafik ayarı önerir (function calling).
 4. Sorgu güvenlik denetiminden geçer ve DuckDB'de çalıştırılır.
-5. Gemini sonucu Türkçe yorumlar, uygulama grafiği ve KPI kartlarını çizer.
+5. Gemini sonucu Türkçe yorumlar, uygulama tabloyu, KPI kartlarını ve varsa grafiği gösterir.
 
 ## Özellikler
 
 - **Kendi verinizle çalışma:** CSV, `.xlsx` ve `.xls` dosyaları okunur. Türkçe Excel'in noktalı virgüllü CSV'leri ve Windows Türkçe kodlaması desteklenir.
+- **Dosyaya göre örnek sorular:** Yüklenen dosyanın kolonlarına bakılarak başlangıç soruları önerilir. Bunun için Gemini'ye istek gönderilmez.
 - **Takip soruları:** "Peki sadece Marmara?" gibi sorular için son mesajlar da modele iletilir.
 - **Grafikler:** Çubuk, çizgi veya pasta grafik; türünü soruya göre model seçer.
 - **KPI kartları:** `SUM` ve `COUNT` kolonlarında toplamı, ortalama gibi toplanamayan kolonlarda en yüksek değeri gösterir.
-- **Dışa aktarma:** Grafiğin arkasındaki veri Excel veya CSV olarak indirilir.
+- **Dışa aktarma:** Sonuç tablosu Excel veya CSV olarak indirilir.
 - **Yedek model:** Gemini yoğunsa veya kota dolduysa (`503`, `429`) istek yedek modele gönderilir.
 
 ## Kurulum
@@ -66,6 +67,7 @@ conversational-bi-poc/
 │   └── prompts.py          # Sistem promptları ve analitik içgörü kuralları
 ├── arayuz/
 │   ├── dosya.py            # Yüklenen CSV/Excel dosyasını okuma
+│   ├── oneriler.py         # Dosyaya göre örnek sorular
 │   └── panel.py            # KPI kartları ve grafik oluşturma
 ├── data/
 │   └── sales_data.csv      # Örnek satış verisi (test seti de bunu kullanır)

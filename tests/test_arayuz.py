@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 
 from arayuz.dosya import DosyaOkunamadi, dosya_oku
-from arayuz.panel import grafik_olustur, kpi_kartlari
+from arayuz.panel import grafik_olustur, kisa_sayi, kpi_kartlari, tam_sayi
 from providers.local_duckdb import LocalDuckDBProvider
 
 
@@ -64,7 +64,22 @@ def test_kpi_eksik_veya_mukerrer_gruplari_toplamaz(db, ek):
 
 def test_kpi_degeri_ve_kolon_secimi(db):
     sql = "SELECT 7 AS Siparis_No, SUM(Toplam_Ciro) AS Teknoloji_Ciro FROM sales"
-    assert kpi_kartlari(db.run_query(sql), sql)[1:] == [("Toplam Teknoloji_Ciro", "4,201,600.00")]
+    assert kpi_kartlari(db.run_query(sql), sql)[1:] == [("Toplam Teknoloji Ciro", 4201600)]
+
+
+def test_kpi_basligi_toplam_kelimesini_tekrarlamaz(db):
+    assert kpi(db, "SELECT Bolge, SUM(Toplam_Ciro) AS Toplam_Ciro FROM sales GROUP BY 1") == ["Toplam Ciro"]
+
+
+@pytest.mark.parametrize("sayi, kisa, tam", [
+    (30, "30", "30"),
+    (1234.5, "1.234,50", "1.234,50"),
+    (4201600.0, "4.201.600", "4.201.600"),
+    (12345678.9, "12,35 Mn", "12.345.678,90"),
+    (-2.5e9, "-2,50 Mr", "-2.500.000.000"),
+])
+def test_sayilar_turkce_ve_karta_sigacak_bicimde(sayi, kisa, tam):
+    assert (kisa_sayi(sayi), tam_sayi(sayi)) == (kisa, tam)
 
 
 def test_grafik_yanlis_kolonda_none_doner(db):
