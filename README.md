@@ -66,4 +66,5 @@ pytest
 
 ```bash
 python -m eval.degerlendir
+python -m eval.degerlendir --devam   # yarım kalırsa eksik ve hatalı soruları tamamlar
 ```
