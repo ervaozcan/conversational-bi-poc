@@ -1,6 +1,7 @@
 import json
 
 import pandas as pd
+import pytest
 
 from eval.degerlendir import sonuc_dogru, soruyu_calistir
 from providers.local_duckdb import LocalDuckDBProvider
@@ -49,9 +50,12 @@ def test_hatada_durur_ve_devam_eder(tmp_path, monkeypatch, capsys):
     kota_dolu, sorulan = [True], []
 
     class SahteAjan:
-        kullanilan_modeller = ["model-a"]
+        models = ["model-a", "model-b"]
         def __init__(self, saglayici):
             self.db = saglayici
+        @property
+        def kullanilan_modeller(self):
+            return self.models
         def chat(self, soru, gecmis):
             sorulan.append(soru)
             if kota_dolu[0] and len(sorulan) > 2:
@@ -67,13 +71,18 @@ def test_hatada_durur_ve_devam_eder(tmp_path, monkeypatch, capsys):
     assert "kota doldu" in capsys.readouterr().out
     assert set(d.onceki_sonuclar()) == {1, 2}  # 2 yanlış olsa da korunur
 
+    monkeypatch.setattr("sys.argv", ["x", "--devam", "--model", "model-b"])
+    with pytest.raises(SystemExit):  # farklı modelle sürdürülemez
+        d.main()
+
     kota_dolu[0], sorulan[:] = False, []
     monkeypatch.setattr("sys.argv", ["x", "--bekle", "0", "--devam"])
     d.main()
     assert SORULAR[0]["soru"] not in sorulan and SORULAR[1]["soru"] not in sorulan
     assert len(d.onceki_sonuclar()) == 30
+    assert {k["model"] for k in d.onceki_sonuclar().values()} == {"model-a"}  # yedek kullanılmadı
     cikti = capsys.readouterr().out
-    assert "Doğruluk: 1/24" in cikti and "model-a: 1/24" in cikti
+    assert "Doğruluk: 1/24" in cikti and "ÖZET (model-a)" in cikti
 
 
 def test_yedek_model_kaydedilir(monkeypatch):

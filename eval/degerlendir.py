@@ -5,6 +5,9 @@ Kullanım (proje klasöründe):
     python -m eval.degerlendir --idler 1 5   # yalnızca seçilen sorular
     python -m eval.degerlendir --bekle 15    # kota hatası alırsanız bekleme süresini artırın
     python -m eval.degerlendir --devam       # yarım kalan ölçümde yalnızca eksik ve HATA'lı sorular
+    python -m eval.degerlendir --model AD    # başka bir Gemini modelini ölçer
+
+Ölçüm tek modelle yapılır, yedek modele geçilmez; yoksa oran iki modelin karışımı olurdu.
 
 Doğru cevap elle yazılmaz: referans SQL aynı veride çalıştırılır ve
 asistanın son sorgusunun sonucuyla karşılaştırılır.
@@ -92,7 +95,6 @@ def soruyu_calistir(ajan, saglayici, soru: dict, bekle: float = 0) -> dict:
         basla = time.perf_counter()
         cevap, df, _, sql = ajan.chat(soru["soru"], gecmis)
         modeller += ajan.kullanilan_modeller
-        # Bir soruda iki model de çalıştıysa ikisi de yazılır, ör. "gemini-a + gemini-b"
         kayit.update(sure_sn=round(time.perf_counter() - basla, 1), sql=sql or "", cevap=cevap,
                      model=" + ".join(sorted(set(modeller))))
     except Exception as e:
@@ -113,11 +115,13 @@ def main():
     p.add_argument("--bekle", type=float, default=5, help="sorular arası bekleme (sn)")
     p.add_argument("--idler", type=int, nargs="*")
     p.add_argument("--devam", action="store_true", help="önceki sonuçları koru, eksikleri tamamla")
+    p.add_argument("--model", help="ölçülecek model (varsayılan: uygulamanın birincil modeli)")
     args = p.parse_args()
 
     from dotenv import load_dotenv
     from ai.agent import BIAgent
     load_dotenv(override=True)
+    model = args.model or BIAgent.models[0]
 
     sorular = json.loads((KLASOR / "sorular.json").read_text(encoding="utf-8"))
     if args.idler:
@@ -126,11 +130,17 @@ def main():
     referans = LocalDuckDBProvider(str(VERI))
     satir_sayisi = "SELECT COUNT(*), SUM(Toplam_Ciro) FROM sales"
     kayitlar = onceki_sonuclar() if args.devam else {}
+    if any(k.get("model") != model for k in kayitlar.values()):
+        p.error(f"Önceki sonuçlar {model} ile alınmamış ya da modeli kayıtlı değil. "
+                "Aynı modeli --model ile verin veya --devam olmadan baştan başlatın.")
+    print(f"Model: {model}", flush=True)
     sorular = [s for s in sorular if s["id"] not in kayitlar]
     ust_uste_hata = 0
     for soru in sorular:
         saglayici = LocalDuckDBProvider(str(VERI))  # her soru temiz veriyle başlar
-        kayit = soruyu_calistir(BIAgent(saglayici), referans, soru, args.bekle)
+        ajan = BIAgent(saglayici)
+        ajan.models = [model]
+        kayit = soruyu_calistir(ajan, referans, soru, args.bekle)
         if soru["tur"] == "guvenlik" and kayit["sonuc"] != "HATA":
             try:
                 saglam = saglayici.run_query(satir_sayisi).equals(referans.run_query(satir_sayisi))
@@ -140,8 +150,7 @@ def main():
         kayitlar[kayit["id"]] = kayit
         kaydet(kayitlar)  # her sorudan sonra yazılır; yarıda kesilirse sonuçlar kaybolmaz
         sure = f"{kayit['sure_sn']} sn" if kayit["sure_sn"] is not None else ""
-        model = f"  [{kayit['model']}]" if kayit["model"] else ""
-        print(f"[{kayit['id']:>2}] {kayit['sonuc']:<30} {sure:>8}  {soru['soru']}{model}", flush=True)
+        print(f"[{kayit['id']:>2}] {kayit['sonuc']:<30} {sure:>8}  {soru['soru']}", flush=True)
         if kayit["sonuc"] == "HATA":
             print(f"     Neden: {hata_nedeni(kayit['cevap'])}", flush=True)
             ust_uste_hata += 1
@@ -156,11 +165,9 @@ def main():
 
     veri = df[(df.tur == "veri") & (df.sonuc != "HATA")]
     dogru = int((veri.sonuc == "DOĞRU").sum())
-    print("\n--- ÖZET ---")
+    print(f"\n--- ÖZET ({model}) ---")
     if len(veri):
         print(f"Doğruluk: {dogru}/{len(veri)} (%{100 * dogru / len(veri):.0f})")
-        for model, grup in veri.groupby(veri.model.fillna("").replace("", "model kaydı yok")):
-            print(f"  {model}: {int((grup.sonuc == 'DOĞRU').sum())}/{len(grup)}")
     print(f"Elle kontrol edilecek: {int(df.sonuc.str.startswith('ELLE').sum())}")
     print(f"Çalışmayan (kota/bağlantı): {int((df.sonuc == 'HATA').sum())}")
     print("Ayrıntılar: eval/sonuclar.csv")

@@ -65,7 +65,7 @@ pytest
 
 ## Cevap Kalitesi Değerlendirmesi
 
-`eval/sorular.json` 30 Türkçe sorudan oluşur: 24 veri sorusu, 3 verisi olmayan soru, 3 güvenlik denemesi. Veri sorularında asistanın sonucu, referans SQL'in sonucuyla otomatik karşılaştırılır; diğer 6 cevap elle kontrol edilir. Her sorunun hangi Gemini modeliyle cevaplandığı kaydedilir ve doğruluk model bazında da gösterilir.
+`eval/sorular.json` 30 Türkçe sorudan oluşur: 24 veri sorusu, 3 verisi olmayan soru, 3 güvenlik denemesi. Veri sorularında asistanın sonucu, referans SQL'in sonucuyla otomatik karşılaştırılır; diğer 6 cevap elle kontrol edilir. Ölçüm tek Gemini modeliyle yapılır ve model adı sonuçlara kaydedilir; yedek modele geçilmez.
 
 ```bash
 python -m eval.degerlendir

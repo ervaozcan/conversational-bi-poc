@@ -7,11 +7,12 @@ from providers.base import BaseDataProvider
 from ai.prompts import SYSTEM_PROMPT_TEMPLATE
 
 class BIAgent:
+    # Güncel ve yüksek kapasiteli modeller (birincil yoğun olursa yedek devreye girer)
+    models = ["gemini-3.8-flash", "gemini-3.6-flash"]
+
     def __init__(self, data_provider: BaseDataProvider):
         self.client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
         self.data_provider = data_provider
-        # Güncel ve yüksek kapasiteli modeller (birincil yoğun olursa yedek devreye girer)
-        self.models = ["gemini-3.8-flash", "gemini-3.6-flash"]
         self.kullanilan_modeller = []  # son chat() çağrısında cevap veren modeller
 
     def get_tools(self):
