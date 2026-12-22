@@ -13,6 +13,11 @@ GRAFIKLER = {
 }
 
 
+def kimlik_mi(kolon: str) -> bool:
+    """Sipariş no, ürün kodu gibi hesaba katılmaması gereken kolonlar."""
+    return bool({"ID", "NO", "KOD"} & set(re.split(r"[\s_]+", str(kolon).upper())))
+
+
 def _toplam_mi(ifade: dict) -> bool:
     """İfade SUM(...) veya COUNT(...) mu? ROUND ve CAST sarmalarının içine bakılır."""
     if ifade["class"] == "CAST":
@@ -53,7 +58,7 @@ def kpi_kartlari(df: pd.DataFrame, sql: str) -> list:
     toplanabilir = toplanabilir_kolonlar(sql, df)
     sayisal = [
         k for k in df.select_dtypes(include="number").columns
-        if not {"ID", "NO", "KOD"} & set(re.split(r"[\s_]+", k.upper())) and df[k].notna().any()
+        if not kimlik_mi(k) and df[k].notna().any()
     ]
     for kolon in sayisal[:2]:
         if kolon in toplanabilir:

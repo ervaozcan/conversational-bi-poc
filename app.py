@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 from providers.local_duckdb import LocalDuckDBProvider
 from ai.agent import BIAgent
 from arayuz.dosya import DosyaOkunamadi, dosya_oku
+from arayuz.oneriler import SATIS_SORULARI, ornek_sorular
 from arayuz.panel import grafik_olustur, kpi_kartlari
 
 load_dotenv(override=True)
@@ -32,14 +33,17 @@ if st.sidebar.button("🗑️ Sohbeti ve Paneli Sıfırla", use_container_width=
 if st.session_state.get("veri_kimligi") != veri_kimligi:
     if uploaded_file is None:
         provider = LocalDuckDBProvider("data/sales_data.csv")
+        sorular = SATIS_SORULARI
     else:
         try:
             provider = LocalDuckDBProvider.tablodan(dosya_oku(uploaded_file.name, uploaded_file.getvalue()))
         except DosyaOkunamadi as e:
             st.error(str(e))
             st.stop()
+        sorular = ornek_sorular(provider.run_query("SELECT * FROM sales LIMIT 10000"))
     st.session_state.provider = provider
     st.session_state.agent = BIAgent(provider)
+    st.session_state.ornek_sorular = sorular
     st.session_state.messages = []
     st.session_state.charts_history = []
     st.session_state.veri_kimligi = veri_kimligi
@@ -60,13 +64,10 @@ with left_col:
     st.markdown("💡 **Örnek Başlangıç Soruları:**")
     prompt_cols = st.columns(3)
     quick_prompt = None
-    
-    if prompt_cols[0].button("📍 Bölgesel Ciro", use_container_width=True):
-        quick_prompt = "Bölgelere göre toplam tutar dağılımını bar chart olarak göster."
-    if prompt_cols[1].button("🏷️ Kategori Dağılımı", use_container_width=True):
-        quick_prompt = "Kategorilere göre satış adedi dağılımını pie chart ile göster."
-    if prompt_cols[2].button("🏆 En Çok Satanlar", use_container_width=True):
-        quick_prompt = "En çok ciro getiren ilk 5 ürünü bar chart olarak listele."
+
+    for i, (etiket, soru) in enumerate(st.session_state.ornek_sorular):
+        if prompt_cols[i].button(etiket, help=soru, use_container_width=True, key=f"ornek_{i}"):
+            quick_prompt = soru
 
     typed_input = st.chat_input("Verilerinizle ilgili bir soru veya takip sorusu sorun...")
     user_input = quick_prompt if quick_prompt else typed_input
@@ -86,8 +87,10 @@ with left_col:
                     st.write(response_text)
                     st.session_state.messages.append({"role": "assistant", "content": response_text})
                     
-                    if df is not None and chart_config is not None:
+                    # Model grafik seçmese de tablo ve SQL gösterilir
+                    if df is not None:
                         st.session_state.charts_history.append({
+                            "baslik": (chart_config or {}).get("title") or user_input,
                             "config": chart_config,
                             "df": df,
                             "sql": sql_query
@@ -111,25 +114,31 @@ with right_col:
             df = item["df"]
             sql = item.get("sql", "")
 
-            st.markdown(f"### {cfg['title']}")
+            st.markdown(f"### {item['baslik']}")
             
             # KPI Kartları
             for kolon, (baslik, deger) in zip(st.columns(3), kpi_kartlari(df, sql)):
                 kolon.metric(baslik, deger)
 
             # Grafik
-            fig = grafik_olustur(df, cfg)
-            if fig is not None:
-                st.plotly_chart(fig, use_container_width=True, key=f"chart_{idx}")
-            else:
-                st.warning("Bu sonuç için grafik çizilemedi. Veriler aşağıdaki detaylarda.")
+            if cfg is not None:
+                fig = grafik_olustur(df, cfg)
+                if fig is not None:
+                    st.plotly_chart(fig, use_container_width=True, key=f"chart_{idx}")
+                else:
+                    st.warning("Bu sonuç için grafik çizilemedi. Veriler aşağıdaki tabloda.")
 
-            # Ham Veri, SQL ve İndirme Butonları
-            with st.expander(f"'{cfg['title']}' Detayları, SQL Sorgusu ve İndirme"):
+            # Veri tablosu
+            if df.empty:
+                st.info("Bu soruya uyan kayıt bulunamadı.")
+            else:
+                st.dataframe(df, use_container_width=True, hide_index=True)
+
+            # SQL ve İndirme Butonları
+            with st.expander("SQL Sorgusu ve İndirme"):
                 if sql:
                     st.code(sql, language="sql")
-                st.dataframe(df)
-                
+
                 btn_col1, btn_col2 = st.columns(2)
                 
                 csv_data = df.to_csv(index=False).encode('utf-8')
