@@ -1,5 +1,5 @@
 .env
 __pycache__/
 *.pyc
-eval/sonuclar.csv
+eval/sonuclar*.csv
 .pytest_cache/

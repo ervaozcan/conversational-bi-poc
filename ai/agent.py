@@ -11,6 +11,9 @@ class BIAgent:
     # Birincil model hafif ve ucuz; yoğun olursa ya da kotası dolarsa yedek devreye girer
     models = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
 
+    # Bir soruda en çok kaç kez araç çağrılabilir; model hatalı SQL'i sürekli denerse kota boşa harcanmasın
+    MAKS_ARAC_TURU = 5
+
     def __init__(self, data_provider: BaseDataProvider):
         self.client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
         self.data_provider = data_provider
@@ -98,8 +101,14 @@ class BIAgent:
         last_df = None
         chart_config = None
         executed_sql = None
+        tur = 0
 
         while response.function_calls:
+            if tur == self.MAKS_ARAC_TURU:
+                # Yarım kalan sorgunun tablosu cevap gibi gösterilmez; son SQL inceleme için döner
+                return ("Bu soruyu sınırlı sayıda denemede cevaplayamadım. "
+                        "Soruyu daha dar veya daha açık yazıp tekrar deneyin."), None, None, executed_sql
+            tur += 1
             contents.append(response.candidates[0].content)
             
             tool_response_parts = []
