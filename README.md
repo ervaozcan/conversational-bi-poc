@@ -126,9 +126,9 @@ python -m eval.degerlendir
 python -m eval.degerlendir --devam   # yarım kalırsa eksik ve hatalı soruları tamamlar
 ```
 
-### İlk Ölçüm (Aralık 2026)
+### Ölçüm Sonucu (Aralık 2026)
 
-Model: `gemini-3.5-flash-lite`. Veri: depodaki 30 siparişlik örnek satış verisi.
+Bu, projenin ilk tam ölçümüdür. Model: `gemini-3.5-flash-lite`. Veri: depodaki 30 siparişlik örnek satış verisi.
 
 | Soru türü | Sonuç |
 |---|---|
@@ -143,7 +143,7 @@ Model: `gemini-3.5-flash-lite`. Veri: depodaki 30 siparişlik örnek satış ver
 ## Sınırlar ve Sonraki Adımlar
 
 - **Gizlilik:** Kolon adları, sorular ve sorgu sonucunun en çok ilk 50 satırı Gemini'ye gönderilir. Kişisel veri maskeleme henüz yok, bu yüzden gerçek müşteri verisi yüklemeyin.
-- **Doğruluk:** Model yanlış SQL yazabilir, yorumlarında veride olmayan nedenler öne sürebilir. Önemli kararlardan önce tabloyu ve SQL'i kontrol edin. Ölçüm sonuçları [yukarıda](#ilk-ölçüm-aralık-2026).
+- **Doğruluk:** Model yanlış SQL yazabilir, yorumlarında veride olmayan nedenler öne sürebilir. Önemli kararlardan önce tabloyu ve SQL'i kontrol edin. Ölçüm sonuçları [yukarıda](#ölçüm-sonucu-aralık-2026).
 - **Veri kaynağı:** Şu an yalnızca CSV ve Excel destekleniyor, tek tabloyla çalışılıyor.
 
 Planlananlar: iş tanımları sözlüğü (net ciro, iade oranı, sepet ortalaması), KVKK için kişisel veri maskeleme ve salt okunur kullanıcıyla PostgreSQL bağlantısı.
