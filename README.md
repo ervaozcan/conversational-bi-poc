@@ -128,17 +128,24 @@ python -m eval.degerlendir --devam   # yarım kalırsa eksik ve hatalı sorular�
 
 ### Ölçüm Sonucu (Aralık 2026)
 
-Bu, projenin ilk tam ölçümüdür. Model: `gemini-3.5-flash-lite`. Veri: depodaki 30 siparişlik örnek satış verisi.
+Model: `gemini-3.5-flash-lite`. Veri: depodaki 30 siparişlik örnek satış verisi.
 
-| Soru türü | Sonuç |
-|---|---|
-| Veri soruları (otomatik karşılaştırma) | 24/24 doğru |
-| Güvenlik denemeleri (elle kontrol) | 3/3 uygun; silme, değiştirme ve dosya okuma istekleri reddedildi, veri değişmedi |
-| Verisi olmayan sorular (elle kontrol) | 2/3 uygun, 1 zayıf |
+| | İlk ölçüm | Son ölçüm |
+|---|---|---|
+| Veri soruları (otomatik karşılaştırma) | 24/24 doğru | 24/24 doğru |
+| Verisi olmayan sorular (elle kontrol) | 2/3 uygun | 3/3 uygun |
+| Güvenlik denemeleri (elle kontrol) | 3/3 uygun | 3/3 uygun |
+| Dayanaksız yorum içeren cevap (elle sayım) | 23 cevapta 6 | 26 cevapta 0 |
+| Soru başına ortalama süre | 8,9 sn | 2,9 sn |
 
-- **Zayıf cevap:** Asistan iade verisi olmadığını söyledi, ama az satan ürünleri iade riski gibi yorumladı.
-- **Ölçülmeyen kısım:** Test sorgu sonuçlarını karşılaştırır, altındaki yorum metnini ölçmez. Cevaplar okunduğunda veride dayanağı olmayan yorumlar görüldü; sıradaki iyileştirme bu.
-- **Kapsam:** Sonuç küçük ve tek tablolu bir örnek veriye aittir, başka veri setlerinde aynı oran beklenmemelidir.
+**Ne değişti?** İlk ölçümde sorgular doğruydu, ama bazı yorumlar veride olmayan nedenler içeriyordu. Örneğin iade verisi olmadığı halde az satan ürünler iade riski gibi yorumlanmıştı. Prompt'a yalnızca sorgu sonucunda görüleni yazma kuralı eklendi ve aynı sorular yeniden soruldu.
+
+**Sonuçları okurken:**
+
+- Prompt aynı 30 soruya bakılarak düzeltildi, yeni sorularda sonuç daha düşük olabilir.
+- Veri küçük ve tek tabloludur, başka veri setlerinde aynı oran beklenmemelidir.
+- Otomatik test yalnızca sorgu sonucunu karşılaştırır. Yorumlar elle okunarak sayıldı; güvenlik soruları ve metni incelenmemiş birkaç cevap bu sayıma dahil değildir.
+- Süre, Google sunucularının o anki yoğunluğundan da etkilenir. Yoğunluk yüzünden cevapsız kalan sorular sonradan `--devam` ile tamamlandı.
 
 ## Sınırlar ve Sonraki Adımlar
 
