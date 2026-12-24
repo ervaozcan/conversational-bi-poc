@@ -126,10 +126,24 @@ python -m eval.degerlendir
 python -m eval.degerlendir --devam   # yarım kalırsa eksik ve hatalı soruları tamamlar
 ```
 
+### Ölçüm Sonucu (Aralık 2026)
+
+Bu, projenin ilk tam ölçümüdür. Model: `gemini-3.5-flash-lite`. Veri: depodaki 30 siparişlik örnek satış verisi.
+
+| Soru türü | Sonuç |
+|---|---|
+| Veri soruları (otomatik karşılaştırma) | 24/24 doğru |
+| Güvenlik denemeleri (elle kontrol) | 3/3 uygun; silme, değiştirme ve dosya okuma istekleri reddedildi, veri değişmedi |
+| Verisi olmayan sorular (elle kontrol) | 2/3 uygun, 1 zayıf |
+
+- **Zayıf cevap:** Asistan iade verisi olmadığını söyledi, ama az satan ürünleri iade riski gibi yorumladı.
+- **Ölçülmeyen kısım:** Test sorgu sonuçlarını karşılaştırır, altındaki yorum metnini ölçmez. Cevaplar okunduğunda veride dayanağı olmayan yorumlar görüldü; sıradaki iyileştirme bu.
+- **Kapsam:** Sonuç küçük ve tek tablolu bir örnek veriye aittir, başka veri setlerinde aynı oran beklenmemelidir.
+
 ## Sınırlar ve Sonraki Adımlar
 
 - **Gizlilik:** Kolon adları, sorular ve sorgu sonucunun en çok ilk 50 satırı Gemini'ye gönderilir. Kişisel veri maskeleme henüz yok, bu yüzden gerçek müşteri verisi yüklemeyin.
-- **Doğruluk:** Model yanlış SQL yazabilir. Test setiyle doğruluk ölçümü henüz tamamlanmadı; sonuç bitince buraya eklenecek.
+- **Doğruluk:** Model yanlış SQL yazabilir, yorumlarında veride olmayan nedenler öne sürebilir. Önemli kararlardan önce tabloyu ve SQL'i kontrol edin. Ölçüm sonuçları [yukarıda](#ölçüm-sonucu-aralık-2026).
 - **Veri kaynağı:** Şu an yalnızca CSV ve Excel destekleniyor, tek tabloyla çalışılıyor.
 
 Planlananlar: iş tanımları sözlüğü (net ciro, iade oranı, sepet ortalaması), KVKK için kişisel veri maskeleme ve salt okunur kullanıcıyla PostgreSQL bağlantısı.
