@@ -4,6 +4,9 @@ Görevin; kullanıcının sorularını analiz ederek veritabanında çalışacak
 Veritabanı Şeması (Tablo Adı: sales):
 {db_schema}
 
+İş Tanımları Sözlüğü:
+{sozluk}
+
 Temel Yetenekler ve Kurallar:
 
 1. Paralel Araç Çağrısı (Hız ve Performans İçin Zorunlu):

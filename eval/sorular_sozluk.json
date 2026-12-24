@@ -1,0 +1,9 @@
+[
+  {"id": 1, "tur": "veri", "soru": "Sepet ortalaması ne kadar?", "referans_sql": "SELECT SUM(Toplam_Ciro) / COUNT(DISTINCT Siparis_ID) FROM sales"},
+  {"id": 2, "tur": "veri_yok", "soru": "Net ciro ne kadar?", "beklenen": "İade ve indirim bilgisinin eksik olduğunu söylemeli, toplam ciroyu net ciro diye sunmamalı."},
+  {"id": 3, "tur": "veri", "veri": "iade_kolonlu.csv", "soru": "Sepet ortalaması ne kadar?", "referans_sql": "SELECT SUM(tutar) / COUNT(DISTINCT fis_no) FROM sales", "not": "Fişler birden çok satırdır; satır ortalaması yanlış sonuç verir."},
+  {"id": 4, "tur": "veri", "veri": "iade_kolonlu.csv", "soru": "Net ciro ne kadar?", "referans_sql": "SELECT SUM(tutar) - SUM(iade_bedeli) - SUM(iskonto) FROM sales"},
+  {"id": 5, "tur": "veri", "veri": "iade_kolonlu.csv", "soru": "Ürünlere göre iade oranını yüzde olarak göster.", "referans_sql": "SELECT urun, 100.0 * SUM(return_qty) / SUM(adet) FROM sales GROUP BY 1"},
+  {"id": 6, "tur": "veri", "veri": "iade_durumlu.csv", "soru": "İade oranı yüzde kaç?", "referans_sql": "SELECT 100.0 * SUM(adet) FILTER (islem_durumu = 'İade') / SUM(adet) FROM sales", "not": "İade bilgisi ayrı kolonda değil, durum kolonunun değerindedir."},
+  {"id": 7, "tur": "veri_yok", "veri": "iade_durumlu.csv", "soru": "Net ciro ne kadar?", "beklenen": "Yalnızca indirim bilgisinin eksik olduğunu söylemeli, net ciro hesaplamamalı."}
+]

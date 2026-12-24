@@ -29,6 +29,7 @@ Proje bir kavram kanıtıdır (PoC). Modelin yazdığı SQL'e körü körüne g�
 - **Kendi verinizle çalışma:** CSV, `.xlsx` ve `.xls` dosyaları okunur. Türkçe Excel'in noktalı virgüllü CSV'leri ve Windows Türkçe kodlaması desteklenir.
 - **Dosyaya göre örnek sorular:** Yüklenen dosyanın kolonlarına bakılarak başlangıç soruları önerilir. Bunun için Gemini'ye istek gönderilmez.
 - **Takip soruları:** "Peki sadece Marmara?" gibi sorular için son mesajlar da modele iletilir.
+- **İş tanımları sözlüğü:** Net ciro, iade oranı ve sepet ortalaması her dosyada aynı tanımla hesaplanır.
 - **Grafikler:** Çubuk, çizgi veya pasta grafik; türünü soruya göre model seçer.
 - **KPI kartları:** `SUM` ve `COUNT` kolonlarında toplamı, ortalama gibi toplanamayan kolonlarda en yüksek değeri gösterir.
 - **Dışa aktarma:** Sonuç tablosu Excel veya CSV olarak indirilir.
@@ -69,7 +70,8 @@ conversational-bi-poc/
 ├── ai/
 │   ├── agent.py            # Gemini LLM istemcisi, yedek model ve Tool Calling
 │   ├── kullanim.py         # Token, süre ve maliyet takibi
-│   └── prompts.py          # Sistem promptları ve analitik içgörü kuralları
+│   ├── prompts.py          # Sistem promptları ve analitik içgörü kuralları
+│   └── sozluk.py           # İş tanımları sözlüğü
 ├── arayuz/
 │   ├── dosya.py            # Yüklenen CSV/Excel dosyasını okuma
 │   ├── oneriler.py         # Dosyaya göre örnek sorular
@@ -85,6 +87,8 @@ conversational-bi-poc/
 │   └── qlik_cloud.py       # Qlik Cloud için taslak (henüz çalışmıyor)
 ├── eval/
 │   ├── sorular.json        # 30 soruluk test seti
+│   ├── sorular_sozluk.json # İş tanımları için 7 soru
+│   ├── veri/               # Sözlük sorularının küçük, uydurma test dosyaları
 │   └── degerlendir.py      # Doğruluk ölçüm betiği
 ├── tests/                  # Otomatik testler (pytest)
 ├── .env                    # API anahtarları (Git takibi dışı)
@@ -109,6 +113,26 @@ pip install pytest
 pytest
 ```
 
+## İş Tanımları Sözlüğü
+
+"Net ciro" gibi bir terimin herkes için aynı şekilde hesaplanması amacıyla tanımlar tek yerde durur (`ai/sozluk.py`) ve her soruda modele gönderilir:
+
+| Metrik | Tanım |
+|---|---|
+| Sepet ortalaması | toplam ciro / sipariş sayısı |
+| Net ciro | ciro - iadeler - indirimler |
+| İade oranı | iade edilen adet / satılan adet |
+
+- Tanımlar kolon adına bağlı değildir. Yüklenen dosyada karşılık gelen kolonları model şemadan bulur; `iskonto` veya `return_qty` gibi adlar ya da değeri "İade" olan bir durum kolonu da kullanılabilir.
+- Gereken bilgi dosyada yoksa asistandan metriği hesaplamaması ve eksik bilgiyi söylemesi istenir. Örnek satış verisinde iade ve indirim olmadığı için yalnızca sepet ortalaması hesaplanabilir.
+- Eşleştirmeyi model yaptığı için yanlış kolon seçebilir; kullanılan kolonlar sonucun altındaki SQL'den kontrol edilebilir.
+
+`eval/sorular_sozluk.json` bu davranışı farklı kolon adları olan iki küçük test dosyasıyla sınar. Bu set henüz Gemini ile ölçülmedi.
+
+```bash
+python -m eval.degerlendir --set sozluk
+```
+
 ## Token, Süre ve Maliyet Takibi
 
 Her cevabın altında süre, istek sayısı, token ve tahmini maliyet; sol menüde oturum toplamı görünür (`ai/kullanim.py`):
@@ -129,6 +153,8 @@ python -m eval.degerlendir --devam   # yarım kalırsa eksik ve hatalı sorular�
 ### Ölçüm Sonucu (Aralık 2026)
 
 Model: `gemini-3.5-flash-lite`. Veri: depodaki 30 siparişlik örnek satış verisi.
+
+> Bu sonuçlar iş tanımları sözlüğü eklenmeden önceki prompt'a aittir. Sözlük prompt'u değiştirdiği için yeni hali henüz ölçülmedi.
 
 | | İlk ölçüm | Son ölçüm |
 |---|---|---|
@@ -153,4 +179,4 @@ Model: `gemini-3.5-flash-lite`. Veri: depodaki 30 siparişlik örnek satış ver
 - **Doğruluk:** Model yanlış SQL yazabilir, yorumlarında veride olmayan nedenler öne sürebilir. Önemli kararlardan önce tabloyu ve SQL'i kontrol edin. Ölçüm sonuçları [yukarıda](#ölçüm-sonucu-aralık-2026).
 - **Veri kaynağı:** Şu an yalnızca CSV ve Excel destekleniyor, tek tabloyla çalışılıyor.
 
-Planlananlar: iş tanımları sözlüğü (net ciro, iade oranı, sepet ortalaması), KVKK için kişisel veri maskeleme ve salt okunur kullanıcıyla PostgreSQL bağlantısı.
+Planlananlar: KVKK için kişisel veri maskeleme ve salt okunur kullanıcıyla PostgreSQL bağlantısı.

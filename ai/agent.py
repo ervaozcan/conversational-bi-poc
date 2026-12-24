@@ -6,6 +6,7 @@ from google.genai.errors import APIError
 from providers.base import BaseDataProvider
 from ai.kullanim import Kullanim
 from ai.prompts import SYSTEM_PROMPT_TEMPLATE
+from ai.sozluk import sozluk_metni
 
 class BIAgent:
     # Birincil model hafif ve ucuz; yoğun olursa ya da kotası dolarsa yedek devreye girer
@@ -80,7 +81,9 @@ class BIAgent:
     def chat(self, user_message: str, history: list):
         self.kullanilan_modeller = []
         self.kullanim = Kullanim()
-        system_prompt = SYSTEM_PROMPT_TEMPLATE.format(db_schema=self.data_provider.get_schema())
+        system_prompt = SYSTEM_PROMPT_TEMPLATE.format(
+            db_schema=self.data_provider.get_schema(), sozluk=sozluk_metni()
+        )
         
         config = types.GenerateContentConfig(
             system_instruction=system_prompt,

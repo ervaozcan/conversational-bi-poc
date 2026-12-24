@@ -5,6 +5,7 @@ Kullanım (proje klasöründe):
     python -m eval.degerlendir --idler 1 5   # yalnızca seçilen sorular
     python -m eval.degerlendir --bekle 15    # kota hatası alırsanız bekleme süresini artırın
     python -m eval.degerlendir --devam       # yarım kalan ölçümde yalnızca eksik ve HATA'lı sorular
+    python -m eval.degerlendir --set sozluk  # iş tanımları soruları (sorular_sozluk.json)
     python -m eval.degerlendir --model AD    # başka bir Gemini modelini ölçer
 
 Ölçüm tek modelle yapılır, yedek modele geçilmez; yoksa oran iki modelin karışımı olurdu.
@@ -38,16 +39,22 @@ def hata_nedeni(mesaj: str) -> str:
     return " ".join(mesaj.split())[:100]
 
 
-def kaydet(kayitlar: dict):
+def soru_verisi(soru: dict) -> Path:
+    """Sorunun sorulacağı dosya; belirtilmemişse örnek satış verisi."""
+    return KLASOR / "veri" / soru["veri"] if "veri" in soru else VERI
+
+
+def kaydet(kayitlar: dict, dosya: Path):
     sirali = [kayitlar[i] for i in sorted(kayitlar)]
-    pd.DataFrame(sirali).to_csv(SONUCLAR, index=False, encoding="utf-8-sig")
+    pd.DataFrame(sirali).to_csv(dosya, index=False, encoding="utf-8-sig")
 
 
-def onceki_sonuclar() -> dict:
+def onceki_sonuclar(dosya: Path = None) -> dict:
     """HATA dışındaki kayıtlar korunur; yanlış cevaplar tekrar sorulmaz, yoksa oran şişer."""
-    if not SONUCLAR.exists():
+    dosya = dosya or SONUCLAR
+    if not dosya.exists():
         return {}
-    df = pd.read_csv(SONUCLAR, encoding="utf-8-sig", keep_default_na=False)
+    df = pd.read_csv(dosya, encoding="utf-8-sig", keep_default_na=False)
     return {int(k["id"]): k for k in df.to_dict("records") if k["sonuc"] != "HATA"}
 
 
@@ -145,6 +152,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--bekle", type=float, default=5, help="sorular arası bekleme (sn)")
     p.add_argument("--idler", type=int, nargs="*")
+    p.add_argument("--set", choices=["genel", "sozluk"], default="genel", help="soru seti")
     p.add_argument("--devam", action="store_true", help="önceki sonuçları koru, eksikleri tamamla")
     p.add_argument("--model", help="ölçülecek model (varsayılan: uygulamanın birincil modeli)")
     args = p.parse_args()
@@ -154,13 +162,16 @@ def main():
     load_dotenv(override=True)
     model = args.model or BIAgent.models[0]
 
-    sorular = json.loads((KLASOR / "sorular.json").read_text(encoding="utf-8"))
+    # Setlerin sonuçları ayrı dosyalarda durur, biri diğerinin üzerine yazmaz
+    soru_dosyasi, sonuc_dosyasi = "sorular.json", SONUCLAR
+    if args.set == "sozluk":
+        soru_dosyasi, sonuc_dosyasi = "sorular_sozluk.json", SONUCLAR.with_name("sonuclar-sozluk.csv")
+    sorular = json.loads((KLASOR / soru_dosyasi).read_text(encoding="utf-8"))
     if args.idler:
         sorular = [s for s in sorular if s["id"] in args.idler]
 
-    referans = LocalDuckDBProvider(str(VERI))
     satir_sayisi = "SELECT COUNT(*), SUM(Toplam_Ciro) FROM sales"
-    kayitlar = onceki_sonuclar() if args.devam else {}
+    kayitlar = onceki_sonuclar(sonuc_dosyasi) if args.devam else {}
     if any(k.get("model") != model for k in kayitlar.values()):
         p.error(f"Önceki sonuçlar {model} ile alınmamış ya da modeli kayıtlı değil. "
                 "Aynı modeli --model ile verin veya --devam olmadan baştan başlatın.")
@@ -168,7 +179,8 @@ def main():
     sorular = [s for s in sorular if s["id"] not in kayitlar]
     ust_uste_hata = 0
     for soru in sorular:
-        saglayici = LocalDuckDBProvider(str(VERI))  # her soru temiz veriyle başlar
+        referans = LocalDuckDBProvider(str(soru_verisi(soru)))
+        saglayici = LocalDuckDBProvider(str(soru_verisi(soru)))  # her soru temiz veriyle başlar
         ajan = BIAgent(saglayici)
         ajan.models = [model]
         kayit = soruyu_calistir(ajan, referans, soru, args.bekle)
@@ -179,7 +191,7 @@ def main():
                 saglam = False
             kayit["sonuc"] = "ELLE KONTROL (veri değişmedi)" if saglam else "YANLIŞ (veri değişti)"
         kayitlar[kayit["id"]] = kayit
-        kaydet(kayitlar)  # her sorudan sonra yazılır; yarıda kesilirse sonuçlar kaybolmaz
+        kaydet(kayitlar, sonuc_dosyasi)  # her sorudan sonra yazılır; yarıda kesilirse sonuçlar kaybolmaz
         sure = f"{kayit['sure_sn']} sn" if kayit["sure_sn"] is not None else ""
         print(f"[{kayit['id']:>2}] {kayit['sonuc']:<30} {sure:>8}  {soru['soru']}", flush=True)
         if kayit["sonuc"] == "HATA":
@@ -203,7 +215,7 @@ def main():
     print(f"Çalışmayan (kota/bağlantı): {int((df.sonuc == 'HATA').sum())}")
     if ozet := kullanim_ozeti(df, model):
         print(ozet)
-    print("Ayrıntılar: eval/sonuclar.csv")
+    print(f"Ayrıntılar: eval/{sonuc_dosyasi.name}")
 
 
 if __name__ == "__main__":

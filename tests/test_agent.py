@@ -57,5 +57,5 @@ def test_sinira_kadar_hatali_sql_duzeltilebilir(monkeypatch, ajan):
 
 
 def test_prompt_semayla_doldurulur(ajan):
-    prompt = SYSTEM_PROMPT_TEMPLATE.format(db_schema=ajan.data_provider.get_schema())
+    prompt = SYSTEM_PROMPT_TEMPLATE.format(db_schema=ajan.data_provider.get_schema(), sozluk="")
     assert "Toplam_Ciro" in prompt and "Veriye Bağlılık" in prompt
